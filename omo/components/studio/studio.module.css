@@ -4,6 +4,9 @@
   --accent: #ffc382;
   --dim: #adacc7;
   --line: #323352;
+  --surface: #1c1e37;
+  --copy: #dedfef;
+  --code: #0c0d20;
   --pad: clamp(18px, 5.6vw, 32px);
   --mono: "SFMono-Regular", Menlo, Consolas, monospace;
   background: var(--paper);
@@ -18,6 +21,17 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
   padding-bottom: calc(28px + env(safe-area-inset-bottom));
+}
+:global(html[data-theme="light"]) .studio {
+  --paper: #f4f4fc;
+  --ink: #21213d;
+  --dim: #595771;
+  --accent: #864622;
+  --line: #c5c6db;
+  --surface: #fff;
+  --copy: #343453;
+  --code: #e6e6f5;
+  color-scheme: light;
 }
 .studio h1 {
   margin: 0;
@@ -229,7 +243,7 @@
   min-height: 44px;
   position: relative;
   padding: 9px 0 9px 22px;
-  color: #e0deef;
+  color: var(--copy);
 }
 .file:before,
 .file:after {
@@ -410,7 +424,7 @@
   top: 100%;
   right: 0;
   z-index: 1;
-  background: #282846;
+  background: var(--surface);
   color: var(--ink);
   font-size: 14px;
   text-align: left;
@@ -439,7 +453,7 @@
   text-wrap: balance;
 }
 .prose {
-  color: #dedfef;
+  color: var(--copy);
   margin: 16px 0 32px;
   font-size: 17px;
   line-height: 1.8;
@@ -484,7 +498,7 @@
 }
 .prose code {
   font: 0.88em/1.6 var(--mono);
-  background: #232542;
+  background: var(--surface);
   padding: 0.14em 0.28em;
 }
 .prose pre,
@@ -494,7 +508,7 @@
   overflow-x: auto;
 }
 .prose pre {
-  background: #0c0d20;
+  background: var(--code);
   padding: 16px;
 }
 .prose pre code {

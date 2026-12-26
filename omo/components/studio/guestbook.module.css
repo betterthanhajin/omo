@@ -1,0 +1,131 @@
+.create {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.create input {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  height: 46px;
+  padding-inline: 14px;
+  flex: 1;
+  min-width: 0;
+}
+.create input::placeholder {
+  color: var(--dim);
+}
+.create button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 84px;
+  height: 46px;
+  background: var(--accent);
+  color: var(--paper);
+  font-weight: 700;
+  font-size: 15px;
+}
+.create button:disabled {
+  opacity: 0.72;
+}
+.hint {
+  font-size: 13px;
+  color: var(--dim);
+  margin: 10px 0 24px;
+}
+.notes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 12px;
+}
+.notes li {
+  --tint: #92acf4;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 144px;
+  padding: 0 clamp(12px, 3vw, 20px) 16px;
+  background: color-mix(in srgb, var(--tint) 12%, var(--paper));
+  border-top: 2px solid var(--tint);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 15px),
+    calc(100% - 15px) 100%,
+    0 100%
+  );
+}
+.notes [data-color="1"] {
+  --tint: #ffcc86;
+}
+.notes [data-color="2"] {
+  --tint: #c597eb;
+}
+.notes [data-color="3"] {
+  --tint: #88d6b1;
+}
+.notes li:after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  background: var(--tint);
+  height: 15px;
+  width: 15px;
+}
+.notes [data-active="true"],
+.notes li:focus-within {
+  box-shadow: inset 0 0 0 2px var(--tint);
+}
+.notes li > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 12px var(--mono);
+  color: var(--dim);
+}
+.notes li > div button {
+  margin-left: auto;
+  margin-right: -10px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+}
+.notes li > div button:active {
+  cursor: grabbing;
+}
+.notes li > button,
+.notes textarea {
+  flex: 1;
+  display: block;
+  width: 100%;
+  text-align: left;
+  align-content: start;
+  padding: 8px 0;
+  font-size: 16px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.notes textarea {
+  background: transparent;
+  resize: vertical;
+}
+@media (min-width: 650px) {
+  .notes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px;
+  }
+  .notes li {
+    min-height: 165px;
+  }
+}
+@media (min-width: 950px) {
+  .notes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

@@ -203,7 +203,7 @@ export function OmoBoard({ posts }: { posts: PostSummary[] }) {
               <Bookmark size={21} fill={bookmarks ? "currentColor" : "none"} />
               {saved.size > 0 && !bookmarks && <i />}
             </button>
-            <OmoMenu isDarkMode />
+            <OmoMenu />
           </div>
         </header>
         {state.panel ? (

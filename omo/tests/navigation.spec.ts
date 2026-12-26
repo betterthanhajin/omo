@@ -6,7 +6,7 @@ for (const [path, selector] of [
   ["/board", 'h1:text-matches("작업 노트")'],
   ["/guestbook", 'input[placeholder="새 메모 작성하기..."]'],
   ["/game", 'input[type="range"]'],
-  ["/road-map", "button:text-is('By Category')"],
+  ["/road-map", "button:text-is('분류')"],
   ["/space", "canvas"],
 ]) {
   test(`direct link to ${path} opens its own screen`, async ({ page }) => {
@@ -27,11 +27,13 @@ test("home, menu, theme and switch work together", async ({ page }) => {
   await menu.click();
   await page.getByRole("link", { name: "omo-space" }).click();
   await expect(page.locator("canvas")).toBeVisible();
-  await page.getByRole("button", { name: "다크 모드" }).click();
+  const theme = page.getByRole("button", { name: "다크 모드" });
+  await expect(theme).toHaveAttribute("aria-pressed", "true");
+  await theme.click();
   await page.reload();
   await expect(page.getByRole("button", { name: "다크 모드" })).toHaveAttribute(
     "aria-pressed",
-    "true"
+    "false"
   );
   const toggle = page.getByRole("checkbox");
   await toggle.focus();
