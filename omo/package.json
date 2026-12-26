@@ -7,20 +7,24 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "playwright test"
+    "test": "playwright test",
+    "post": "node scripts/new-post.mjs"
   },
   "dependencies": {
     "framer-motion": "^11.5.4",
     "lucide-react": "^0.439.0",
+    "markdown-it": "^15.2.1",
     "next": "14.2.4",
     "react": "^18",
     "react-dom": "^18",
     "react-responsive": "^10.0.0",
     "sharp": "^0.33.5",
-    "styled-components": "^6.1.15"
+    "styled-components": "^6.1.15",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@types/markdown-it": "^14.2.0",
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",

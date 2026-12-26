@@ -1,48 +1,44 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BookHeart, Calendar, MessageCircle, Eye } from "lucide-react";
+import { BookHeart, Calendar } from "lucide-react";
 import omoSearch from "@/public/omo-search.svg";
 import { boardHref, type BoardState } from "@/lib/board";
-import { posts } from "@/lib/posts";
+import type { PostSummary } from "@/lib/posts";
 
 const PAGE_SIZE = 4;
 
-type BoardPost = (typeof posts)[number] & {
-  date?: string;
-  author?: string;
-  views?: number;
-  comments?: number;
-};
+function normalize(value: string) {
+  return value.trim().normalize("NFC").toLowerCase();
+}
 
-export function OmoBoard() {
+export function OmoBoard({ posts }: { posts: PostSummary[] }) {
   const router = useRouter();
   const params = useSearchParams();
-  const [boardData, setBoardData] = useState<BoardPost[]>(posts);
-
-  // 초기 데이터 로드
-  useEffect(() => {
-    const enhancedData = posts.map((item, index) => ({
-      ...item,
-      date: new Date(Date.now() - index * 86400000).toLocaleDateString(),
-      author: `사용자${index + 1}`,
-      views: Math.floor(Math.random() * 100) + 10,
-      comments: Math.floor(Math.random() * 20),
-    }));
-    setBoardData(enhancedData);
-  }, []);
-
   const query = params.get("q") ?? "";
-  const term = query.trim().toLowerCase();
+  const term = normalize(query);
+  const tag = params.get("tag") ?? "";
+  const activeTag = normalize(tag);
   const viewMode = params.get("view") === "list" ? "list" : "card";
-  const filteredData = boardData.filter(
-    (item) =>
-      item.title.toLowerCase().includes(term) ||
-      item.contents.toLowerCase().includes(term)
-  );
+  const tags = new Map<string, string>();
+  for (const post of posts) {
+    for (const label of post.tags) {
+      if (!tags.has(normalize(label))) tags.set(normalize(label), label);
+    }
+  }
+
+  const filteredData = posts.filter((post) => {
+    const labels = post.tags.map(normalize);
+    if (activeTag && !labels.includes(activeTag)) return false;
+    if (term.startsWith("#")) return labels.includes(term.slice(1).trim());
+    return (
+      normalize(post.title).includes(term) ||
+      normalize(post.text).includes(term) ||
+      labels.some((label) => label.includes(term))
+    );
+  });
   const pageCount = Math.ceil(filteredData.length / PAGE_SIZE);
   const requestedPage = Number(params.get("page"));
   const page =
@@ -51,7 +47,7 @@ export function OmoBoard() {
       : 1;
   const offset = (page - 1) * PAGE_SIZE;
   const pageData = filteredData.slice(offset, offset + PAGE_SIZE);
-  const state: BoardState = { query, view: viewMode, page };
+  const state: BoardState = { query, tag, view: viewMode, page };
 
   function updateBoard(changes: Partial<BoardState>) {
     // Preserve the list when going back without adding a history entry per keystroke.
@@ -73,36 +69,31 @@ export function OmoBoard() {
                 {item.title}
               </h3>
               <p className="text-gray-600 text-sm mb-4">
-                {item.contents.length > 100
-                  ? item.contents.slice(0, 100) + "..."
-                  : item.contents}
+                {item.text.length > 100
+                  ? item.text.slice(0, 100) + "..."
+                  : item.text}
               </p>
             </div>
-            <div className="flex justify-between items-center text-xs text-gray-500 mt-2 pt-2 border-t border-gray-100">
-              <div className="flex items-center gap-1">
-                <span>{item.author}</span>
-                <span>•</span>
-                <span className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 mt-2 pt-2 border-t border-gray-100">
+              {item.tags.map((tag) => (
+                <span key={tag}>#{tag}</span>
+              ))}
+              {item.author && <span>{item.author}</span>}
+              {item.date && (
+                <time dateTime={item.date} className="flex items-center gap-1">
                   <Calendar size={12} />
                   {item.date}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="flex items-center gap-1">
-                  <Eye size={12} />
-                  {item.views}
-                </span>
-                <span className="flex items-center gap-1">
-                  <MessageCircle size={12} />
-                  {item.comments}
-                </span>
-              </div>
+                </time>
+              )}
             </div>
           </div>
         </Link>
       ))}
     </div>
   );
+
+  const showAuthors = posts.some((post) => post.author);
+  const showDates = posts.some((post) => post.date);
 
   // 리스트 뷰 렌더링
   const renderListView = () => (
@@ -116,18 +107,19 @@ export function OmoBoard() {
             <th className="px-4 py-3 text-left font-medium text-gray-600">
               제목
             </th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 w-24">
-              작성자
+            <th className="px-4 py-3 text-left font-medium text-gray-600">
+              태그
             </th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 w-28">
-              날짜
-            </th>
-            <th className="px-4 py-3 text-center font-medium text-gray-600 w-16">
-              조회
-            </th>
-            <th className="px-4 py-3 text-center font-medium text-gray-600 w-16">
-              댓글
-            </th>
+            {showAuthors && (
+              <th className="px-4 py-3 text-left font-medium text-gray-600 w-24">
+                작성자
+              </th>
+            )}
+            {showDates && (
+              <th className="px-4 py-3 text-left font-medium text-gray-600 w-28">
+                날짜
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -145,14 +137,17 @@ export function OmoBoard() {
               <td className="px-4 py-3 font-medium">
                 <Link href={boardHref(state, item.index)}>{item.title}</Link>
               </td>
-              <td className="px-4 py-3 text-gray-600 text-sm">{item.author}</td>
-              <td className="px-4 py-3 text-gray-600 text-sm">{item.date}</td>
-              <td className="px-4 py-3 text-gray-600 text-sm text-center">
-                {item.views}
+              <td className="px-4 py-3 text-gray-600 text-sm">
+                {item.tags.map((tag) => "#" + tag).join(" ")}
               </td>
-              <td className="px-4 py-3 text-gray-600 text-sm text-center">
-                {item.comments}
-              </td>
+              {showAuthors && (
+                <td className="px-4 py-3 text-gray-600 text-sm">
+                  {item.author}
+                </td>
+              )}
+              {showDates && (
+                <td className="px-4 py-3 text-gray-600 text-sm">{item.date}</td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -211,6 +206,35 @@ export function OmoBoard() {
           </div>
         </div>
       </div>
+
+      {tags.size > 0 && (
+        <div
+          role="group"
+          aria-label="태그 필터"
+          className="flex flex-wrap gap-2 mb-4 px-2"
+        >
+          {["", ...Array.from(tags.values())].map((label) => {
+            const selected = activeTag === normalize(label);
+            return (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={selected}
+                onClick={() =>
+                  updateBoard({ tag: selected ? "" : label, page: 1 })
+                }
+                className={`px-3 py-1 rounded-md text-sm font-medium break-all ${
+                  selected
+                    ? "bg-[#ffdada] text-[#645555]"
+                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                }`}
+              >
+                {label ? "#" + label : "전체"}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {pageData.length === 0 ? (
         <p role="status">검색 결과가 없습니다.</p>
