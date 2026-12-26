@@ -2,13 +2,13 @@
 
 홈을 열면 창밖의 야경과 고양이가 있는 심야 작업실이 나옵니다. 폴더를 열어 글을 고르거나 상단 돋보기를 눌러 검색하세요. 글을 읽고 ‘목록’을 누르면 열어 둔 폴더나 검색 결과로 돌아갑니다.
 
-[모바일 첫 화면](docs/previews/night-mobile.png) · [글 읽기](docs/previews/night-reader.png) · [데스크톱 첫 화면](docs/previews/night-desktop.png)
+[모바일 첫 화면](docs/previews/night-mobile.png) · [데스크톱 첫 화면](docs/previews/night-desktop.png) · [글 읽기](docs/previews/night-reader.png) · [검색](docs/previews/search.png) · [저장한 글](docs/previews/saved.png)
 
 [방명록](docs/previews/guestbook.png) · [캔 놀이터](docs/previews/game.png) · [로드맵](docs/previews/road-map.png) · [별빛 정원](docs/previews/space.png) · [메뉴](docs/previews/menu.png)
 
 ![픽셀 야경과 주제별 폴더가 나란히 놓인 심야 작업실](docs/previews/night-desktop.png)
 
-오른쪽 위 메뉴에서 다른 화면으로 이동할 수 있습니다. 달이나 해를 누르면 어두운 테마와 밝은 테마를 바꿀 수 있습니다. 브라우저에 저장한 테마는 다음 방문에도 유지됩니다.
+넓은 화면에서는 상단에 다섯 메뉴가 보입니다. 모바일에서는 오른쪽 위 메뉴를 열어 이동하세요. 달이나 해를 눌러 테마를 바꾸면 다음에 같은 브라우저로 방문해도 설정이 유지됩니다.
 
 글에서 ‘저장’을 누르면 상단 책갈피 메뉴에 모입니다. 책갈피는 같은 사이트와 브라우저에서만 볼 수 있습니다. 다른 기기와 동기화되지 않으며 사이트 데이터를 지우면 사라집니다.
 
@@ -54,7 +54,7 @@ draft: true
 
 첫 번째 태그가 폴더 이름이 됩니다. 예를 들어 `tags: ["React", "Hooks"]`인 글은 React 폴더에 들어가고 두 태그 모두 검색할 수 있습니다. 태그가 없으면 기타 폴더에 들어갑니다.
 
-검색창에 `React`를 입력하면 제목과 본문, 태그를 함께 검색합니다. `#React`를 입력하면 해당 태그가 붙은 글만 나옵니다. 태그 버튼과 검색어를 함께 쓰면 결과를 더 좁힐 수 있습니다. 예를 들어 `/board?q=useState&tag=React`에서 React 태그가 붙은 글 중 useState를 다룬 글을 찾을 수 있습니다. ‘전체’를 누르면 선택한 태그만 해제됩니다.
+검색창에 `React`를 입력하면 제목과 본문, 태그를 함께 검색합니다. `#React`를 입력하면 해당 태그가 붙은 글만 나옵니다. 태그 버튼과 검색어를 함께 쓰면 결과를 더 좁힐 수 있습니다. 예를 들어 `/board?q=useState&tag=React`에서 React 태그가 붙은 글 중 useState를 다룬 글을 찾을 수 있습니다. ‘전체’를 누르면 선택한 태그만 해제됩니다. 검색창의 지우기 버튼을 누르면 태그는 남고 검색어만 지워집니다.
 
 ## 로컬 실행
 

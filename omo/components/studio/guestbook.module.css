@@ -27,7 +27,17 @@
   font-size: 15px;
 }
 .create button:disabled {
-  opacity: 0.72;
+  color: var(--dim);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.create button:enabled:hover {
+  box-shadow: inset 0 -3px rgb(0 0 0 / 0.18);
+}
+.create input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: inset 0 -1px var(--accent);
 }
 .hint {
   font-size: 13px;
@@ -104,15 +114,32 @@
   display: block;
   width: 100%;
   text-align: left;
-  align-content: start;
-  padding: 8px 0;
+  background: repeating-linear-gradient(
+      to bottom,
+      transparent 0 25px,
+      color-mix(in srgb, var(--tint) 14%, transparent) 25px 26px
+    )
+    0 6px / 100% 26px;
+  padding: 5px 0 0;
   font-size: 16px;
-  line-height: 1.55;
+  line-height: 26px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.notes li > button {
+  display: flex;
+  align-items: flex-start;
+  cursor: text;
+}
+@media (hover: hover) {
+  .notes li:hover {
+    background: color-mix(in srgb, var(--tint) 17%, var(--paper));
+  }
+  .notes li > div button:hover {
+    color: var(--ink);
+  }
+}
 .notes textarea {
-  background: transparent;
   resize: vertical;
 }
 @media (min-width: 650px) {

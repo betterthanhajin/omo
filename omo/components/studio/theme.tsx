@@ -23,12 +23,13 @@ export function StudioTheme({ children }: { children: React.ReactNode }) {
   return <Theme.Provider value={{ dark, toggle }}>{children}</Theme.Provider>;
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
   const { dark, toggle } = useContext(Theme);
   const Icon = dark ? Moon : Sun;
   return (
     <button
       type="button"
+      className={className}
       aria-label="다크 모드"
       title={dark ? "밝은 모드로 전환" : "다크 모드로 전환"}
       aria-pressed={dark}

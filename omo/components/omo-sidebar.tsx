@@ -2,16 +2,44 @@ import { X, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { screens } from "@/lib/navigation";
-import { FolderIcon } from "./studio/art";
+import { RoomIcon } from "./studio/room-icon";
 import { ThemeToggle } from "./studio/theme";
 import r from "./studio/rooms.module.css";
+
+export function StudioLinks({ onClose }: { onClose?: () => void }) {
+  const path = usePathname();
+  return (
+    <nav aria-label="메인 메뉴" className={onClose ? r.mobileLinks : r.tabs}>
+      {screens.map(({ href, name, label }) => {
+        const active = path === href;
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-label={label + " " + name}
+            aria-current={active ? "page" : undefined}
+            onClick={onClose}
+          >
+            <RoomIcon href={href} active={active} />
+            {label}
+            {onClose &&
+              (active ? (
+                <span>현재</span>
+              ) : (
+                <ChevronRight size={16} aria-hidden />
+              ))}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 export function OmoSidebar({
   dialog,
 }: {
   dialog: React.RefObject<HTMLDialogElement>;
 }) {
-  const pathname = usePathname();
   const close = () => dialog.current?.close();
   function trapFocus(event: React.KeyboardEvent<HTMLDialogElement>) {
     if (event.key !== "Tab") return;
@@ -42,28 +70,8 @@ export function OmoSidebar({
           <strong>메뉴</strong>
           <ThemeToggle />
         </div>
-        <nav aria-label="메인 메뉴">
-          {screens.map(({ href, name, label }, i) => {
-            const active = href === pathname;
-            return (
-              <Link
-                key={name}
-                href={href}
-                aria-label={label + " " + name}
-                aria-current={active ? "page" : undefined}
-                onClick={close}
-              >
-                <FolderIcon index={i} open={active} />
-                {label}
-                {active ? (
-                  <span>현재</span>
-                ) : (
-                  <ChevronRight size={16} aria-hidden />
-                )}
-              </Link>
-            );
-          })}
-        </nav>
+        <StudioLinks onClose={close} />
+        <div className={r.horizon} aria-hidden="true" />
       </div>
     </dialog>
   );

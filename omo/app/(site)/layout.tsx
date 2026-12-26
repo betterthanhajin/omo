@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { RoomIcon } from "@/components/studio/room-icon";
 import { OmoHeader } from "@/components/omo-header";
 import { screens } from "@/lib/navigation";
 import guestbook from "@/public/studio-guestbook.png";
@@ -33,7 +34,10 @@ export default function SiteLayout({
               <Image src={banner} priority unoptimized alt="" />
             </div>
             <div className={s.titleRow}>
-              <h1>{screens.find((item) => item.href === path)?.label}</h1>
+              <h1>
+                <RoomIcon href={path} />
+                {screens.find((item) => item.href === path)?.label}
+              </h1>
             </div>
             {children}
           </div>

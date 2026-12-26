@@ -1,10 +1,18 @@
 "use client";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { MenuIcon } from "lucide-react";
 import { OmoSidebar } from "./omo-sidebar";
 
 export function OmoMenu() {
   const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const wide = matchMedia("(min-width: 950px)");
+    function closeOnResize() {
+      if (wide.matches) dialog.current?.close();
+    }
+    wide.addEventListener("change", closeOnResize);
+    return () => wide.removeEventListener("change", closeOnResize);
+  }, []);
   return (
     <>
       <button

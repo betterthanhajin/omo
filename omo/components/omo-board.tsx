@@ -1,13 +1,22 @@
 "use client";
 
+import { useRef } from "react";
 import Link from "next/link";
+import { EmptyNotes } from "./studio/empty-notes";
 import { useSearchParams } from "next/navigation";
-import { Bookmark, ChevronRight, Search, X } from "lucide-react";
+import {
+  Bookmark,
+  ChevronRight,
+  ChevronLeft,
+  CircleX,
+  LayoutList,
+  List,
+  Search,
+} from "lucide-react";
 import { boardHref, boardState, normalize, type BoardState } from "@/lib/board";
 import type { PostSummary } from "@/lib/posts";
-import { OmoMenu } from "./omo-menu";
+import { OmoHeader } from "./omo-header";
 import { Directory } from "./studio/directory";
-import { Wordmark } from "./studio/art";
 import { useBookmarks } from "./studio/storage";
 import s from "./studio/studio.module.css";
 
@@ -20,6 +29,7 @@ function Results({
   state: BoardState;
   posts: PostSummary[];
 }) {
+  const input = useRef<HTMLInputElement>(null);
   const { tag, query, view, panel } = state;
   const saved = panel === "saved";
   const term = normalize(query);
@@ -60,14 +70,27 @@ function Results({
           <div className={s.search}>
             <Search size={20} />
             <input
+              ref={input}
               type="search"
               aria-label="게시글 검색"
               placeholder="제목, 본문, 태그로 검색"
               value={query}
               onChange={(e) => update({ query: e.target.value })}
             />
+            {query && (
+              <button
+                type="button"
+                aria-label="검색어 지우기"
+                onClick={() => {
+                  update({ query: "" });
+                  input.current?.focus();
+                }}
+              >
+                <CircleX aria-hidden size={18} />
+              </button>
+            )}
             <Link href="/board" aria-label="검색 닫기">
-              <X size={19} />
+              닫기
             </Link>
           </div>
           <div className={s.filters} role="group" aria-label="태그 필터">
@@ -99,17 +122,21 @@ function Results({
               update({ page, view: view === "card" ? "list" : "card" })
             }
           >
-            {view === "card" ? "리스트 보기" : "카드 보기"}
+            {view === "card" ? (
+              <>
+                <List aria-hidden size={16} />
+                리스트 보기
+              </>
+            ) : (
+              <>
+                <LayoutList aria-hidden size={16} />
+                카드 보기
+              </>
+            )}
           </button>
         )}
       </div>
-      {!displayed.length && (
-        <p role="status">
-          {saved
-            ? "저장한 글이 없습니다. 글을 읽다가 저장을 눌러 보세요."
-            : "검색 결과가 없습니다."}
-        </p>
-      )}
+      {!displayed.length && <EmptyNotes saved={saved} />}
       <ul className={s.matches}>
         {displayed.map((post) => (
           <li key={post.index}>
@@ -137,7 +164,7 @@ function Results({
             disabled={page === 1}
             onClick={() => update({ page: page - 1 })}
           >
-            «
+            <ChevronLeft size={16} aria-hidden />
           </button>
           {Array.from({ length: count }, (_, i) => (
             <button
@@ -153,7 +180,7 @@ function Results({
             disabled={page === count}
             onClick={() => update({ page: page + 1 })}
           >
-            »
+            <ChevronRight size={16} aria-hidden />
           </button>
         </div>
       )}
@@ -184,28 +211,26 @@ export function OmoBoard({ posts }: { posts: PostSummary[] }) {
   }
   return (
     <main className={s.studio}>
+      <OmoHeader>
+        <button
+          aria-label="글 검색"
+          title="글 검색"
+          aria-pressed={search}
+          onClick={() => switchPanel("search")}
+        >
+          <Search size={22} />
+        </button>
+        <button
+          aria-label="저장한 글"
+          title="저장한 글"
+          aria-pressed={bookmarks}
+          onClick={() => switchPanel("saved")}
+        >
+          <Bookmark size={21} fill={bookmarks ? "currentColor" : "none"} />
+          {saved.size > 0 && !bookmarks && <i />}
+        </button>
+      </OmoHeader>
       <div className={s.shell}>
-        <header className={s.header}>
-          <Wordmark />
-          <div className={s.icons}>
-            <button
-              aria-label="글 검색"
-              aria-pressed={search}
-              onClick={() => switchPanel("search")}
-            >
-              <Search size={22} />
-            </button>
-            <button
-              aria-label="저장한 글"
-              aria-pressed={bookmarks}
-              onClick={() => switchPanel("saved")}
-            >
-              <Bookmark size={21} fill={bookmarks ? "currentColor" : "none"} />
-              {saved.size > 0 && !bookmarks && <i />}
-            </button>
-            <OmoMenu />
-          </div>
-        </header>
         {state.panel ? (
           <Results
             posts={

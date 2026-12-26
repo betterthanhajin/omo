@@ -181,6 +181,11 @@ export default function OmoKitsch() {
           </label>
           <input
             id="count"
+            style={
+              {
+                "--filled": ((count - 1) / 99) * 100 + "%",
+              } as React.CSSProperties
+            }
             type="range"
             min="1"
             max="100"
