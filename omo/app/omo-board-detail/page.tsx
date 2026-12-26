@@ -1,71 +1,96 @@
 import { cache } from "react";
 import Link from "next/link";
-import { Sticker } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { BoardReturnLink } from "@/components/board-return-link";
-import { boardHref } from "@/lib/board";
-import { readPost } from "@/lib/posts";
+import { Wordmark, StudioScene } from "@/components/studio/art";
+import { SaveButton } from "@/components/studio/save-button";
+import s from "@/components/studio/studio.module.css";
+import { boardHref, boardState } from "@/lib/board";
+import { publishedPosts, readPost } from "@/lib/posts";
 
-type Props = {
-  searchParams: Record<string, string | string[] | undefined>;
-};
+type Props = { searchParams: Record<string, string | string[] | undefined> };
 
-const findPost = cache((index: Props["searchParams"]["index"]) =>
-  typeof index === "string" ? readPost(index) : undefined
-);
+const findPost = cache((index: Props["searchParams"]["index"]) => {
+  if (typeof index !== "string") return {};
+  // Local work on another file must not break a published direct link.
+  try {
+    const posts = publishedPosts();
+    const pos = posts.findIndex((p) => p.index === index.normalize("NFC"));
+    if (pos < 0) return {};
+    return {
+      post: posts[pos],
+      next: posts.length > 1 ? posts[(pos + 1) % posts.length] : undefined,
+    };
+  } catch {
+    return { post: readPost(index) };
+  }
+});
 
 export function generateMetadata({ searchParams }: Props) {
-  const post = findPost(searchParams.index);
+  const { post } = findPost(searchParams.index);
   return post
-    ? { title: `${post.title} | OMO`, description: post.text.slice(0, 160) }
+    ? { title: post.title + " | OMO", description: post.text.slice(0, 160) }
     : { robots: { index: false } };
 }
 
 export default function OmoBoardDetail({ searchParams }: Props) {
-  const post = findPost(searchParams.index);
-  const first = (key: string) => {
+  const { post, next } = findPost(searchParams.index);
+  const state = boardState((key) => {
     const value = searchParams[key];
-    return Array.isArray(value) ? value[0] : (value ?? "");
-  };
-  const page = Number(first("page"));
-  const href = boardHref({
-    query: first("q"),
-    tag: first("tag"),
-    view: first("view") === "list" ? "list" : "card",
-    page: Number.isSafeInteger(page) ? page : 1,
+    return (Array.isArray(value) ? value[0] : value) ?? null;
   });
-
   return (
-    <main className="bg-[#ffdada] w-full h-full overflow-y-auto">
-      <div className="p-4">
-        <BoardReturnLink href={href} />
-      </div>
-      {post ? (
-        <article className="w-full p-8 break-words [&_h1]:m-0 [&_h1]:h-auto [&_h1]:w-auto [&_h1]:border-0">
-          <h1>{post.title}</h1>
-          <div className="flex flex-wrap items-center gap-2 my-4">
-            {post.author && <span>{post.author}</span>}
-            {post.date && <time dateTime={post.date}>{post.date}</time>}
-            {post.tags.map((tag) => (
+    <main className={s.studio}>
+      <div className={s.reading}>
+        <header className={s.readerNav}>
+          <BoardReturnLink href={boardHref(state)} />
+          <Wordmark />
+          {post && <SaveButton key={post.index} id={post.index} />}
+        </header>
+        {post ? (
+          <>
+            <article className={s.reader}>
+              <div className={s.tags}>
+                {post.tags.map((tag) => (
+                  <Link
+                    key={tag}
+                    href={boardHref({ query: "", tag, view: "card", page: 1 })}
+                  >
+                    #{tag}
+                  </Link>
+                ))}
+              </div>
+              <h1>{post.title}</h1>
+              {(post.author || post.date) && (
+                <div className={s.byline}>
+                  {post.author}{" "}
+                  {post.date && <time dateTime={post.date}>{post.date}</time>}
+                </div>
+              )}
+              {/* markdown-it escapes raw HTML before rendering the post. */}
+              <div
+                className={s.prose}
+                dangerouslySetInnerHTML={{ __html: post.html }}
+              />
+              <StudioScene />
+            </article>
+            {next && (
               <Link
-                key={tag}
-                href={boardHref({ query: "", tag, page: 1, view: "card" })}
+                className={s.next}
+                href={boardHref(state, next.index)}
+                replace
               >
-                #{tag}
+                <span>
+                  다음 글<strong>{next.title}</strong>
+                </span>
+                <ArrowRight size={22} />
               </Link>
-            ))}
-          </div>
-          {/* markdown-it escapes raw HTML. Only render its output here. */}
-          <div
-            className="space-y-4 [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto [&_ol]:list-decimal [&_ul]:list-disc [&_li]:[list-style:inherit] [&_ul]:pl-6 [&_ol]:pl-6 [&_a]:underline"
-            dangerouslySetInnerHTML={{ __html: post.html }}
-          />
-        </article>
-      ) : (
-        <div className="p-8 flex flex-col justify-center items-center w-full h-full">
-          <Sticker size={50} />
-          <p className="text-center">게시글을 찾을 수 없습니다.</p>
-        </div>
-      )}
+            )}
+          </>
+        ) : (
+          <p role="status">게시글을 찾을 수 없습니다.</p>
+        )}
+      </div>
     </main>
   );
 }

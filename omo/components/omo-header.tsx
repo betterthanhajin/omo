@@ -1,11 +1,9 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import omoLogo from "@/public/omo-logo.png";
 import Link from "next/link";
-import { MenuIcon } from "lucide-react";
 import { useMobileSizeCheck } from "@/lib/hook/use-mobile-size-check";
-import { OmoSidebar } from "@/components/omo-sidebar";
+import { OmoMenu } from "@/components/omo-menu";
 
 export function OmoHeader({
   handleSwitchToggle,
@@ -18,23 +16,7 @@ export function OmoHeader({
   isDarkMode: boolean;
   toggleTheme: () => void;
 }) {
-  const [isSidebarOpen, setSidebarOpen] = useState(false);
-  const menuRef = useRef<HTMLButtonElement>(null);
   const isMobile = useMobileSizeCheck();
-
-  function closeSidebar() {
-    setSidebarOpen(false);
-    menuRef.current?.focus();
-  }
-
-  useEffect(() => {
-    if (!isSidebarOpen) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") closeSidebar();
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [isSidebarOpen]);
 
   // 테마에 따른 색상 설정
   const themeStyles = {
@@ -73,15 +55,6 @@ export function OmoHeader({
         }
       `}</style>
 
-      {/* 사이드바 컴포넌트 */}
-      {isSidebarOpen && (
-        <OmoSidebar
-          isOpen={isSidebarOpen}
-          onClose={closeSidebar}
-          isDarkMode={isDarkMode}
-        />
-      )}
-
       <header
         className={`fixed top-0 left-0 right-0 z-50 flex justify-between
          h-[60px] gap2 items-center p-2 w-full transition-colors duration-300 border-b`}
@@ -91,15 +64,7 @@ export function OmoHeader({
         }}
       >
         <div className="flex items-center sm:gap-2">
-          <button
-            ref={menuRef}
-            type="button"
-            aria-label="메뉴 열기"
-            aria-expanded={isSidebarOpen}
-            onClick={() => setSidebarOpen(true)}
-          >
-            <MenuIcon />
-          </button>
+          <OmoMenu isDarkMode={isDarkMode} />
         </div>
         <div className="text-center flex items-center">
           <Link href="/" className="flex items-center gap-2">
