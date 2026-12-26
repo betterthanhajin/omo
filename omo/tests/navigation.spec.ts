@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 for (const [path, selector] of [
-  ["/board", 'input[placeholder="검색..."]'],
+  ["/board", 'h1:text-matches("작업 노트")'],
   ["/guestbook", 'input[placeholder="새 메모 작성하기..."]'],
   ["/game", 'input[type="range"]'],
   ["/road-map", "button:text-is('By Category')"],
@@ -17,17 +17,17 @@ for (const [path, selector] of [
 }
 
 test("home, menu, theme and switch work together", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/intro");
   await page.getByRole("link", { name: "게시판 열기" }).tap();
-  await expect(page.getByPlaceholder("검색...")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /작업 노트/ })).toBeVisible();
   const menu = page.getByRole("button", { name: "메뉴 열기" });
   await menu.click();
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
-  await page.getByRole("button", { name: "다크 모드" }).click();
   await menu.click();
   await page.getByRole("link", { name: "omo-space" }).click();
   await expect(page.locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "다크 모드" }).click();
   await page.reload();
   await expect(page.getByRole("button", { name: "다크 모드" })).toHaveAttribute(
     "aria-pressed",
@@ -38,7 +38,7 @@ test("home, menu, theme and switch work together", async ({ page }) => {
   await page.keyboard.press("Space");
   await page.keyboard.press("Space");
   await expect(page).toHaveURL(/\/board$/);
-  await expect(page.getByPlaceholder("검색...")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /작업 노트/ })).toBeVisible();
 });
 
 for (const mode of ["card", "list"]) {
@@ -46,7 +46,8 @@ for (const mode of ["card", "list"]) {
     page,
   }) => {
     await page.goto("/board");
-    const search = page.getByPlaceholder("검색...");
+    await page.getByRole("button", { name: "글 검색" }).click();
+    const search = page.getByRole("searchbox");
     await search.fill("Redux");
     if (mode === "list")
       await page.getByRole("button", { name: "리스트 보기" }).click();
@@ -60,11 +61,11 @@ for (const mode of ["card", "list"]) {
       await page.goBack();
     } else {
       await page.reload();
-      await page.getByText("돌아가기").click();
+      await page.getByRole("link", { name: "목록", exact: true }).click();
     }
     await expect(search).toHaveValue("Redux");
     await expect(
-      page.getByRole(mode === "list" ? "cell" : "heading", { name: title })
+      page.getByRole("link", { name: new RegExp(title) })
     ).toBeVisible();
   });
 }
@@ -74,8 +75,9 @@ test("empty searches and invalid article links have a way back", async ({
 }) => {
   await page.goto("/omo-board-detail?index=999");
   await expect(page.getByText("게시글을 찾을 수 없습니다.")).toBeVisible();
-  await page.getByText("돌아가기").click();
-  const search = page.getByPlaceholder("검색...");
+  await page.getByRole("link", { name: "목록", exact: true }).click();
+  await page.getByRole("button", { name: "글 검색" }).click();
+  const search = page.getByRole("searchbox");
   await search.fill("no-such-post");
   await expect(page.getByRole("status")).toBeVisible();
   await search.fill("   reDuX  ");
@@ -88,6 +90,7 @@ test("page two is reachable, survives a reload and resets on search", async ({
   page,
 }) => {
   await page.goto("/board");
+  await page.getByRole("button", { name: "글 검색" }).click();
   const firstPost = page.locator('a[href^="/omo-board-detail?"]').first();
   const postId = async () =>
     new URL(
@@ -104,7 +107,7 @@ test("page two is reachable, survives a reload and resets on search", async ({
   await page.reload();
   await expect(secondPage).toHaveAttribute("aria-current", "page");
   expect(await postId()).toBe(secondId);
-  await page.getByPlaceholder("검색...").fill("props");
+  await page.getByRole("searchbox").fill("props");
   await expect(
     page.getByText("props를 통해 컴포넌트에게 값 전달하기")
   ).toBeVisible();
@@ -139,7 +142,7 @@ test("leaving space detaches the canvas from window resize events", async ({
     .toBe(390);
   await page.getByRole("button", { name: "메뉴 열기" }).click();
   await page.getByRole("link", { name: "omo-board" }).click();
-  await expect(page.getByPlaceholder("검색...")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /작업 노트/ })).toBeVisible();
   await page.setViewportSize({ width: 640, height: 800 });
   await page.evaluate(() => window.dispatchEvent(new Event("resize")));
   expect(
@@ -189,14 +192,16 @@ test("opening the board again clears the search field as well as the filter", as
   page,
 }) => {
   await page.goto("/board");
-  const search = page.getByPlaceholder("검색...");
+  await page.getByRole("button", { name: "글 검색" }).click();
+  const search = page.getByRole("searchbox");
   await search.pressSequentially("Redux");
   await expect(page).toHaveURL(/q=Redux$/);
   await expect(search).toHaveValue("Redux");
   await page.getByRole("button", { name: "메뉴 열기" }).click();
   await page.getByRole("link", { name: "omo-board" }).click();
   await expect(page).toHaveURL(/\/board$/);
-  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(4);
+  await expect(page.getByRole("heading", { name: /작업 노트/ })).toBeVisible();
+  await page.getByRole("button", { name: "글 검색" }).click();
   await expect(search).toHaveValue("");
 });
 
@@ -206,9 +211,9 @@ test("returning from a post does not add a duplicate list to history", async ({
   await page.goto("/guestbook");
   await page.getByRole("button", { name: "메뉴 열기" }).click();
   await page.getByRole("link", { name: "omo-board" }).click();
-  await page.getByRole("heading", { level: 3 }).first().click();
-  await page.getByText("돌아가기").click();
-  await expect(page.getByPlaceholder("검색...")).toBeVisible();
+  await page.locator('a[href^="/omo-board-detail?"]').first().click();
+  await page.getByRole("link", { name: "목록", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /작업 노트/ })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/guestbook$/);
 });

@@ -10,17 +10,17 @@ test("selecting a tag resets pagination and keeps the filter across a post visit
   await react.click();
   await expect(page).toHaveURL(/\/board\?tag=React&view=list$/);
   await expect(react).toHaveAttribute("aria-pressed", "true");
-  const rows = page.locator("tbody tr");
+  const rows = page.getByRole("listitem");
   await expect(rows.first()).toContainText("#React");
   await expect(rows.filter({ hasNotText: "#React" })).toHaveCount(0);
-  await page.getByPlaceholder("검색...").fill("useState");
+  await page.getByRole("searchbox").fill("useState");
   await expect(rows.first()).toContainText("react hook");
   await page.getByRole("link", { name: /react hook/ }).click();
   await expect(page.getByRole("article")).toContainText("useEffect");
   await page.reload();
-  await page.getByText("돌아가기").click();
+  await page.getByRole("link", { name: "목록", exact: true }).click();
   await expect(react).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByPlaceholder("검색...")).toHaveValue("useState");
+  await expect(page.getByRole("searchbox")).toHaveValue("useState");
   await expect(rows.first()).toContainText("react hook");
 });
 
@@ -32,7 +32,7 @@ test("tags are searchable on their own, with text, or via a shared URL", async (
     page.getByRole("button", { name: "#React", exact: true })
   ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "전체", exact: true }).click();
-  const search = page.getByPlaceholder("검색...");
+  const search = page.getByRole("searchbox");
   await search.fill("#인사");
   await expect(page.getByRole("link", { name: /#인사/ }).first()).toBeVisible();
   await search.fill("인사");

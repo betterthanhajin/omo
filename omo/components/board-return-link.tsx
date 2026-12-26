@@ -14,7 +14,7 @@ export function BoardReturnLink({ href }: { href: string }) {
     <Link
       href={href}
       replace
-      className="flex items-center gap-2 text-gray-700 hover:text-gray-900 transition-colors"
+      aria-label="목록"
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
           return;
@@ -32,8 +32,8 @@ export function BoardReturnLink({ href }: { href: string }) {
         }
       }}
     >
-      <ArrowLeft size={20} />
-      <span>돌아가기</span>
+      <ArrowLeft size={18} />
+      <span>목록</span>
     </Link>
   );
 }

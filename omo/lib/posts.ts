@@ -132,3 +132,11 @@ export function readPosts(directory = postDirectory) {
       a.index.localeCompare(b.index, "ko", { numeric: true })
   );
 }
+
+// The deployed Markdown files are immutable for the lifetime of this build.
+// Keep edits live in development without reparsing every article on production requests.
+let catalog: Post[] | undefined;
+export function publishedPosts() {
+  if (process.env.NODE_ENV !== "production") return readPosts();
+  return (catalog ??= readPosts());
+}
