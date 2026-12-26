@@ -28,33 +28,33 @@ const dbSkills = ["MySQL", "MongoDB", "PostgreSQL"];
 const devopsSkills = ["Git", "Docker", "AWS", "CI/CD"];
 const extraSkills = ["TypeScript", "React", "Node.js", "GraphQL"];
 
+// Modern color palette definition
+const modernColors = [
+  "#3498db", // Blue
+  "#2ecc71", // Green
+  "#f1c40f", // Yellow
+  "#e74c3c", // Red
+  "#9b59b6", // Purple
+  "#1abc9c", // Turquoise
+  "#e67e22", // Orange
+  "#34495e", // Navy
+  "#16a085", // Emerald
+  "#8e44ad", // Violet
+  "#d35400", // Pumpkin
+  "#27ae60", // Nephritis
+];
+
+// Random color selection function
+const getRandomColor = () => {
+  return modernColors[Math.floor(Math.random() * modernColors.length)];
+};
+
+// Random size generation function (70px ~ 120px)
+const getRandomSize = () => {
+  return Math.floor(Math.random() * 50) + 70;
+};
+
 const SkillsRoadmap = () => {
-  // Modern color palette definition
-  const modernColors = [
-    "#3498db", // Blue
-    "#2ecc71", // Green
-    "#f1c40f", // Yellow
-    "#e74c3c", // Red
-    "#9b59b6", // Purple
-    "#1abc9c", // Turquoise
-    "#e67e22", // Orange
-    "#34495e", // Navy
-    "#16a085", // Emerald
-    "#8e44ad", // Violet
-    "#d35400", // Pumpkin
-    "#27ae60", // Nephritis
-  ];
-
-  // Random color selection function
-  const getRandomColor = () => {
-    return modernColors[Math.floor(Math.random() * modernColors.length)];
-  };
-
-  // Random size generation function (70px ~ 120px)
-  const getRandomSize = () => {
-    return Math.floor(Math.random() * 50) + 70;
-  };
-
   // First circle state management
   const [circlesPositions, setCirclesPositions] = useState<CirclePosition[]>(
     []
@@ -677,15 +677,15 @@ const SkillsRoadmap = () => {
     setGlowEffect(!glowEffect);
   };
 
-  // Scroll to section function
-  const scrollToSection = (index: number) => {
-    const sections = document.getElementsByTagName("section");
-    if (sections[index]) {
-      window.scrollTo({
-        top: sections[index].offsetTop,
-        behavior: "smooth",
-      });
-    }
+  const selectSkill = (index: number) => {
+    const isFrontend = index < frontendSkills.length;
+    const skillIndex = isFrontend ? index : index - frontendSkills.length;
+    const container = isFrontend ? leftContainerRef : rightContainerRef;
+    handleCircleClick(isFrontend ? "left" : "right", skillIndex);
+    container.current?.children[skillIndex]?.scrollIntoView({
+      block: "center",
+      behavior: "smooth",
+    });
   };
 
   return (
@@ -938,7 +938,7 @@ const SkillsRoadmap = () => {
           <li key={i}>
             <button
               className="px-4 py-2 text-sm rounded-full bg-white hover:bg-gray-50 shadow-sm border border-gray-200 transition-colors dark:bg-gray-800 dark:text-white dark:border-gray-700 dark:hover:bg-gray-700"
-              onClick={() => scrollToSection(i)}
+              onClick={() => selectSkill(i)}
             >
               {skill}
             </button>
