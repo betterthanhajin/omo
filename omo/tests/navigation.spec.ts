@@ -143,6 +143,8 @@ test("selecting a can does not request missing sound files", async ({
     if (request.resourceType() === "media") missing.push(request.url());
   });
   await page.goto("/game");
+  // A randomly bouncing can never meets Playwright's stable-position check.
+  await page.addStyleTag({ content: "main * { animation: none !important; }" });
   await page.getByText("CAMPBELLS", { exact: true }).first().click();
   await expect(
     page.getByRole("button", { name: "선택 삭제 (1)" })
