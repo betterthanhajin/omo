@@ -1,38 +1,134 @@
-export const posts = [
-  {
-    index: "0",
-    title: "안녕하세요",
-    contents:
-      "반갑습니다. 이 게시판에 처음 방문하셨나요? 환영합니다! 여기서 다양한 개발 관련 주제에 대해 이야기를 나눌 수 있어요.",
-  },
-  {
-    index: "1",
-    title: "반갑습니다",
-    contents:
-      "안녕하세요! 이 커뮤니티에 가입하게 되어 기쁩니다. 앞으로 많은 정보 공유와 소통을 기대합니다.",
-  },
-  {
-    index: "2",
-    title: "props를 통해 컴포넌트에게 값 전달하기",
-    contents:
-      "React에서 props는 부모 컴포넌트에서 자식 컴포넌트로 데이터를 전달하는 방법입니다. 단방향 데이터 흐름을 유지하여 애플리케이션의 예측 가능성을 높이고 디버깅을 용이하게 만듭니다. 이 글에서는 props의 기본 사용법부터 고급 패턴까지 살펴봅니다.",
-  },
-  {
-    index: "3",
-    title: "react hook을 잘 사용하는법",
-    contents:
-      "React Hooks는 함수형 컴포넌트에서 상태 관리와 라이프사이클 기능을 사용할 수 있게 해주는 기능입니다. useState, useEffect, useContext, useReducer 등 다양한 훅을 적절히 활용하면 코드를 더 간결하고 재사용 가능하게 만들 수 있습니다. 이 글에서는 각 훅의 사용 사례와 주의사항을 알아봅니다.",
-  },
-  {
-    index: "4",
-    title: "nextjs next/router 사용법",
-    contents:
-      "Next.js의 라우팅 시스템은 파일 기반 라우팅과 프로그래밍 방식 라우팅을 모두 지원합니다. next/router를 사용하면 사용자를 다른 페이지로 이동시키거나, 현재 경로 매개변수를 가져오거나, 라우팅 이벤트를 처리할 수 있습니다. 이 글에서는 next/router의 주요 기능과 사용 패턴을 자세히 알아봅니다.",
-  },
-  {
-    index: "5",
-    title: "redux를 사용하는 이유",
-    contents:
-      "Redux는 JavaScript 애플리케이션의 상태 관리 라이브러리로, 예측 가능한 상태 컨테이너를 제공합니다. 중앙 집중식 스토어, 불변성, 순수 함수 등의 개념을 통해 복잡한 상태 관리를 단순화합니다. 특히 대규모 애플리케이션에서 상태 관리의 복잡성을 줄이고, 디버깅과 테스트를 용이하게 만드는 장점이 있습니다.",
-  },
-];
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import MarkdownIt from "markdown-it";
+import { parse } from "yaml";
+
+const markdown = new MarkdownIt({ html: false });
+
+export type PostSummary = {
+  index: string;
+  title: string;
+  tags: string[];
+  author?: string;
+  date?: string;
+  text: string;
+};
+
+type Post = PostSummary & { html: string };
+
+function readTags(value: unknown): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error("tags must be a list");
+  const tags = new Map<string, string>();
+  for (const item of value) {
+    if (
+      typeof item !== "string" ||
+      !item.trim() ||
+      item.trim().startsWith("#")
+    ) {
+      throw new Error("tags must be nonempty strings without a leading #");
+    }
+    const tag = item.trim().normalize("NFC");
+    if (!tags.has(tag.toLowerCase())) tags.set(tag.toLowerCase(), tag);
+  }
+  return Array.from(tags.values());
+}
+
+function parsePost(index: string, source: string): Post | null {
+  const lines = source.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const end = lines.indexOf("---", 1);
+  if (lines[0] !== "---" || end < 0)
+    throw new Error("missing YAML front matter");
+  const data = parse(lines.slice(1, end).join("\n"), { maxAliasCount: 0 });
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("expected a YAML mapping");
+  }
+  const { draft, title, date, author, tags } = data;
+  if (draft === true) return null;
+  if (draft !== undefined && draft !== false)
+    throw new Error("draft must be true or false");
+  if (typeof title !== "string" || !title.trim())
+    throw new Error("title is required");
+  if (author !== undefined && (typeof author !== "string" || !author.trim())) {
+    throw new Error("author must be a nonempty string");
+  }
+  if (
+    date !== undefined &&
+    (typeof date !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !Number.isFinite(Date.parse(date)) ||
+      new Date(date).toISOString().slice(0, 10) !== date)
+  )
+    throw new Error("date must be a valid YYYY-MM-DD date");
+
+  const body = lines.slice(end + 1).join("\n");
+  if (!body.trim()) throw new Error("post body is empty");
+
+  // Derive both the search text and HTML from the same Markdown tokens.
+  const tokens = markdown.parse(body, {});
+  const text = tokens
+    .map((token) =>
+      token.children
+        ? token.children
+            .map((child) =>
+              child.type.endsWith("break") ? " " : child.content
+            )
+            .join("")
+        : token.content
+    )
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return {
+    index,
+    title: title.trim(),
+    author: author?.trim(),
+    date,
+    tags: readTags(tags),
+    text,
+    html: markdown.renderer.render(tokens, markdown.options, {}),
+  };
+}
+
+const postDirectory = path.join(process.cwd(), "content/posts");
+
+function loadPosts(directory: string, selected?: string) {
+  const posts: Post[] = [];
+  const seen = new Set<string>();
+  for (const file of readdirSync(directory, { withFileTypes: true })) {
+    if (!file.isFile() || !file.name.endsWith(".md")) continue;
+    const index = file.name.slice(0, -3).normalize("NFC");
+    if (selected !== undefined && index !== selected) continue;
+    try {
+      if (!index || seen.has(index))
+        throw new Error("invalid or duplicate post ID");
+      seen.add(index);
+      const post = parsePost(
+        index,
+        readFileSync(path.join(directory, file.name), "utf8")
+      );
+      if (post) posts.push(post);
+    } catch (error) {
+      throw new Error(
+        `${file.name}: ${error instanceof Error ? error.message : error}`
+      );
+    }
+  }
+  return posts;
+}
+
+export function readPost(
+  index: string,
+  directory = postDirectory
+): Post | undefined {
+  // Match a known filename rather than constructing a path from a query parameter.
+  return loadPosts(directory, index.normalize("NFC"))[0];
+}
+
+export function readPosts(directory = postDirectory) {
+  return loadPosts(directory).sort(
+    (a, b) =>
+      (b.date ?? "").localeCompare(a.date ?? "") ||
+      a.index.localeCompare(b.index, "ko", { numeric: true })
+  );
+}

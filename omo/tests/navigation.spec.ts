@@ -88,10 +88,22 @@ test("page two is reachable, survives a reload and resets on search", async ({
   page,
 }) => {
   await page.goto("/board");
-  await page.getByRole("button", { name: "2", exact: true }).click();
+  const firstPost = page.locator('a[href^="/omo-board-detail?"]').first();
+  const postId = async () =>
+    new URL(
+      (await firstPost.getAttribute("href"))!,
+      page.url()
+    ).searchParams.get("index");
+  const firstId = await postId();
+  const secondPage = page.getByRole("button", { name: "2", exact: true });
+  await secondPage.click();
+  await expect(page).toHaveURL(/page=2$/);
+  await expect(secondPage).toHaveAttribute("aria-current", "page");
+  const secondId = await postId();
+  expect(secondId).not.toBe(firstId);
   await page.reload();
-  await expect(page.getByText("redux를 사용하는 이유")).toBeVisible();
-  await expect(page.getByText("안녕하세요", { exact: true })).toHaveCount(0);
+  await expect(secondPage).toHaveAttribute("aria-current", "page");
+  expect(await postId()).toBe(secondId);
   await page.getByPlaceholder("검색...").fill("props");
   await expect(
     page.getByText("props를 통해 컴포넌트에게 값 전달하기")
@@ -184,7 +196,7 @@ test("opening the board again clears the search field as well as the filter", as
   await page.getByRole("button", { name: "메뉴 열기" }).click();
   await page.getByRole("link", { name: "omo-board" }).click();
   await expect(page).toHaveURL(/\/board$/);
-  await expect(page.getByText("안녕하세요", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3 })).toHaveCount(4);
   await expect(search).toHaveValue("");
 });
 
@@ -194,7 +206,7 @@ test("returning from a post does not add a duplicate list to history", async ({
   await page.goto("/guestbook");
   await page.getByRole("button", { name: "메뉴 열기" }).click();
   await page.getByRole("link", { name: "omo-board" }).click();
-  await page.getByText("안녕하세요", { exact: true }).click();
+  await page.getByRole("heading", { level: 3 }).first().click();
   await page.getByText("돌아가기").click();
   await expect(page.getByPlaceholder("검색...")).toBeVisible();
   await page.goBack();
