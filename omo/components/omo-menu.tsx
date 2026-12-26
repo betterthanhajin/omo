@@ -1,46 +1,32 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { MenuIcon } from "lucide-react";
 import { OmoSidebar } from "./omo-sidebar";
 
-export function OmoMenu({ isDarkMode }: { isDarkMode: boolean }) {
-  const [isSidebarOpen, setSidebarOpen] = useState(false);
-  const menuRef = useRef<HTMLButtonElement>(null);
-
-  function closeSidebar() {
-    setSidebarOpen(false);
-    menuRef.current?.focus();
-  }
-
+export function OmoMenu() {
+  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!isSidebarOpen) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") closeSidebar();
+    const wide = matchMedia("(min-width: 950px)");
+    function closeOnResize() {
+      if (wide.matches) dialog.current?.close();
     }
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [isSidebarOpen]);
-
+    wide.addEventListener("change", closeOnResize);
+    return () => wide.removeEventListener("change", closeOnResize);
+  }, []);
   return (
     <>
-      {/* 사이드바 컴포넌트 */}
-      {isSidebarOpen && (
-        <OmoSidebar
-          isOpen={isSidebarOpen}
-          onClose={closeSidebar}
-          isDarkMode={isDarkMode}
-        />
-      )}
-
       <button
-        ref={menuRef}
         type="button"
         aria-label="메뉴 열기"
-        aria-expanded={isSidebarOpen}
-        onClick={() => setSidebarOpen(true)}
+        aria-haspopup="dialog"
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          dialog.current?.showModal();
+        }}
       >
         <MenuIcon />
       </button>
+      <OmoSidebar dialog={dialog} />
     </>
   );
 }
