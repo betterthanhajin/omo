@@ -1,69 +1,48 @@
-"use client";
-import React, { useState, useEffect } from "react";
-import { Sticker, ArrowLeft } from "lucide-react";
-import { useSearchParams, useRouter } from "next/navigation";
-import { omoActions, omoState } from "@/lib/state/omo-state";
+import { BoardReturnLink } from "@/components/board-return-link";
+import { Sticker } from "lucide-react";
+import { boardHref } from "@/lib/board";
+import { posts } from "@/lib/posts";
 
-interface OmoContent {
-  index: string;
-  title: string;
-  contents: string;
+type Props = {
+  searchParams: Record<string, string | string[] | undefined>;
+};
+
+function findPost({ searchParams }: Props) {
+  return posts.find((post) => post.index === searchParams.index);
 }
 
-function OmoBoardDetailContent() {
-  const [contentData, setContentData] = useState<OmoContent[]>([]);
-  const [selectedIndex, setSelectedIndex] = useState<string | null>(null);
-  const searchParams = useSearchParams();
-  const router = useRouter();
+export function generateMetadata(props: Props) {
+  const post = findPost(props);
+  return post
+    ? { title: `${post.title} | OMO`, description: post.contents }
+    : { robots: { index: false } };
+}
 
-  useEffect(() => {
-    setSelectedIndex(searchParams.get("index") ?? "");
-    setContentData(omoState.omoDummyData);
-  }, [searchParams]);
-
-  const handleGoBack = () => {
-    // This will navigate back while preserving history
-    router.back();
-    // TODO: 되돌아길경우 omo-retro가 렌더링안되게 하기
-    omoActions.setShowThemeRandering(false);
-  };
+export default function OmoBoardDetail({ searchParams }: Props) {
+  const post = findPost({ searchParams });
+  const page = Number(searchParams.page);
+  const href = boardHref({
+    query: typeof searchParams.q === "string" ? searchParams.q : "",
+    view: searchParams.view === "list" ? "list" : "card",
+    page: Number.isSafeInteger(page) ? page : 1,
+  });
 
   return (
-    <div className="bg-[#ffdada] w-full h-full overflow-hidden">
+    <main className="bg-[#ffdada] w-full h-full overflow-y-auto">
       <div className="p-4">
-        <button
-          onClick={handleGoBack}
-          className="flex items-center gap-2 text-gray-700 hover:text-gray-900 transition-colors"
-        >
-          <ArrowLeft size={20} />
-          <span>돌아가기</span>
-        </button>
+        <BoardReturnLink href={href} />
       </div>
-
-      {contentData.map(
-        (content) =>
-          content.index === selectedIndex && (
-            <div className="w-full h-full p-8" key={content.index}>
-              <h2>{content.title}</h2>
-              <div key={content.index}>{content.contents}</div>
-            </div>
-          )
-      )}
-
-      {contentData.length === 0 && (
+      {post ? (
+        <article className="w-full p-8">
+          <h1>{post.title}</h1>
+          <p>{post.contents}</p>
+        </article>
+      ) : (
         <div className="p-8 flex flex-col justify-center items-center w-full h-full">
           <Sticker size={50} />
-          <p className="text-center">블로그 글을 선택해주세요!</p>
+          <p className="text-center">게시글을 찾을 수 없습니다.</p>
         </div>
       )}
-    </div>
-  );
-}
-
-export default function OmoBoardDetail() {
-  return (
-    <React.Suspense fallback={<div>Loading...</div>}>
-      <OmoBoardDetailContent />
-    </React.Suspense>
+    </main>
   );
 }

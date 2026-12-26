@@ -1,38 +1,31 @@
-import { useState, useEffect, useRef } from "react";
-import Image from "next/image";
-import omoArrow from "@/public/omo-arrow.svg";
-import omoArrowWhite from "@/public/arrow-white.svg";
-import omoSearch from "@/public/omo-search.svg";
-import { useRouter } from "next/navigation";
-import { Book, BookHeart, Calendar, MessageCircle, Eye } from "lucide-react";
-import { omoState } from "@/lib/state/omo-state";
+"use client";
 
-interface OmoBoard {
-  index?: string;
-  title: string;
-  contents: string;
-  // 게시판을 위한 추가 필드들 (실제 데이터에 맞게 조정 필요)
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { useRouter, useSearchParams } from "next/navigation";
+import { BookHeart, Calendar, MessageCircle, Eye } from "lucide-react";
+import omoSearch from "@/public/omo-search.svg";
+import { boardHref, type BoardState } from "@/lib/board";
+import { posts } from "@/lib/posts";
+
+const PAGE_SIZE = 4;
+
+type BoardPost = (typeof posts)[number] & {
   date?: string;
   author?: string;
   views?: number;
   comments?: number;
-}
+};
 
-interface OmoBoardProps {
-  overFlow: boolean;
-}
-
-export function OmoBoard(overFlow: OmoBoardProps) {
-  const [boardData, setBoardData] = useState<OmoBoard[]>([]);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-  const [viewMode, setViewMode] = useState<"card" | "list">("card"); // 기본값을 리스트 모드로 설정
-  const boardRef = useRef<HTMLDivElement>(null);
+export function OmoBoard() {
   const router = useRouter();
+  const params = useSearchParams();
+  const [boardData, setBoardData] = useState<BoardPost[]>(posts);
 
   // 초기 데이터 로드
   useEffect(() => {
-    const enhancedData = omoState.omoDummyData.map((item, index) => ({
+    const enhancedData = posts.map((item, index) => ({
       ...item,
       date: new Date(Date.now() - index * 86400000).toLocaleDateString(),
       author: `사용자${index + 1}`,
@@ -42,42 +35,37 @@ export function OmoBoard(overFlow: OmoBoardProps) {
     setBoardData(enhancedData);
   }, []);
 
+  const query = params.get("q") ?? "";
+  const term = query.trim().toLowerCase();
+  const viewMode = params.get("view") === "list" ? "list" : "card";
+  const filteredData = boardData.filter(
+    (item) =>
+      item.title.toLowerCase().includes(term) ||
+      item.contents.toLowerCase().includes(term)
+  );
+  const pageCount = Math.ceil(filteredData.length / PAGE_SIZE);
+  const requestedPage = Number(params.get("page"));
+  const page =
+    Number.isSafeInteger(requestedPage) && requestedPage > 0
+      ? Math.min(requestedPage, pageCount || 1)
+      : 1;
+  const offset = (page - 1) * PAGE_SIZE;
+  const pageData = filteredData.slice(offset, offset + PAGE_SIZE);
+  const state: BoardState = { query, view: viewMode, page };
 
-  const filteredData = searchTerm.trim() ? 
-    boardData.filter(
-      (item) =>
-        item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.contents.toLowerCase().includes(searchTerm.toLowerCase())
-    ) : boardData;
-
-  // 오버플로우 처리
-  useEffect(() => {
-    if (overFlow.overFlow) {
-      if (boardRef.current) boardRef.current.style.display = "block";
-    } else {
-      if (boardRef.current) boardRef.current.style.display = "none";
-    }
-  }, [overFlow]);
-
-  const handleItemClick = (index: number) => {
-    setHoverIndex(index);
-    router.push(`../omo-board-detail?index=${index}`);
-  };
-
-  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-  setSearchTerm(e.target.value);
-  };
+  function updateBoard(changes: Partial<BoardState>) {
+    // Preserve the list when going back without adding a history entry per keystroke.
+    window.history.replaceState(null, "", boardHref({ ...state, ...changes }));
+  }
 
   // 카드 뷰 렌더링
   const renderCardView = () => (
     <div className="grid grid-cols-1 lg:grid-cols-4 md:grid-cols-3 sm:grid-cols-2 gap-4 p-2">
-      {filteredData.map((item, index) => (
-        <div
-          key={index}
+      {pageData.map((item) => (
+        <Link
+          key={item.index}
+          href={boardHref(state, item.index)}
           className="bg-white rounded-lg shadow border border-gray-200 overflow-hidden hover:shadow-lg transition-all duration-300"
-          onMouseOver={() => setHoverIndex(index)}
-          onMouseLeave={() => setHoverIndex(null)}
-          onClick={() => handleItemClick(index)}
         >
           <div className="p-4 flex flex-col h-full">
             <div className="flex-grow">
@@ -111,7 +99,7 @@ export function OmoBoard(overFlow: OmoBoardProps) {
               </div>
             </div>
           </div>
-        </div>
+        </Link>
       ))}
     </div>
   );
@@ -143,14 +131,20 @@ export function OmoBoard(overFlow: OmoBoardProps) {
           </tr>
         </thead>
         <tbody>
-          {filteredData.map((item, index) => (
+          {pageData.map((item, index) => (
             <tr
-              key={index}
+              key={item.index}
               className="border-b border-gray-200 hover:bg-gray-50 cursor-pointer transition-colors duration-150"
-              onClick={() => handleItemClick(index)}
+              onClick={(event) => {
+                if (!(event.target as Element).closest("a")) {
+                  router.push(boardHref(state, item.index));
+                }
+              }}
             >
-              <td className="px-4 py-3 text-gray-500">{index + 1}</td>
-              <td className="px-4 py-3 font-medium">{item.title}</td>
+              <td className="px-4 py-3 text-gray-500">{offset + index + 1}</td>
+              <td className="px-4 py-3 font-medium">
+                <Link href={boardHref(state, item.index)}>{item.title}</Link>
+              </td>
               <td className="px-4 py-3 text-gray-600 text-sm">{item.author}</td>
               <td className="px-4 py-3 text-gray-600 text-sm">{item.date}</td>
               <td className="px-4 py-3 text-gray-600 text-sm text-center">
@@ -167,10 +161,7 @@ export function OmoBoard(overFlow: OmoBoardProps) {
   );
 
   return (
-    <div
-      ref={boardRef}
-      className="w-full h-full bg-white rounded-lg shadow-sm p-4 mt-14"
-    >
+    <div className="w-full h-full bg-white rounded-lg shadow-sm p-4 mt-14">
       <div className="pb-4 mb-4">
         <h2 className="text-[#645555] font-bold text-xl p-2 flex items-center gap-2">
           <BookHeart className="text-[#ff9999]" />
@@ -186,7 +177,8 @@ export function OmoBoard(overFlow: OmoBoardProps) {
                 ? "bg-[#ffdada] text-[#645555]"
                 : "bg-gray-100 text-gray-600 hover:bg-gray-200"
             }`}
-            onClick={() => setViewMode("list")}
+            aria-pressed={viewMode === "list"}
+            onClick={() => updateBoard({ view: "list" })}
           >
             리스트 보기
           </button>
@@ -196,7 +188,8 @@ export function OmoBoard(overFlow: OmoBoardProps) {
                 ? "bg-[#ffdada] text-[#645555]"
                 : "bg-gray-100 text-gray-600 hover:bg-gray-200"
             }`}
-            onClick={() => setViewMode("card")}
+            aria-pressed={viewMode === "card"}
+            onClick={() => updateBoard({ view: "card" })}
           >
             카드 보기
           </button>
@@ -207,37 +200,65 @@ export function OmoBoard(overFlow: OmoBoardProps) {
             type="text"
             className="w-full p-2 pl-9 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#ff9999] focus:border-[#ff9999]"
             placeholder="검색..."
-            onChange={handleSearch}
+            aria-label="게시글 검색"
+            value={query}
+            onChange={(event) =>
+              updateBoard({ query: event.target.value, page: 1 })
+            }
           />
           <div className="absolute left-3 top-1/2 transform -translate-y-1/2">
-            <Image src={omoSearch} alt="omo search" width="16" height="16" />
+            <Image src={omoSearch} alt="" width="16" height="16" />
           </div>
         </div>
       </div>
 
-      {/* 뷰 모드에 따라 다른 레이아웃 렌더링 */}
-      {viewMode === "card" ? renderCardView() : renderListView()}
+      {pageData.length === 0 ? (
+        <p role="status">검색 결과가 없습니다.</p>
+      ) : viewMode === "card" ? (
+        renderCardView()
+      ) : (
+        renderListView()
+      )}
 
-      {/* 페이지네이션 */}
-      <div className="flex justify-center mt-6">
-        <nav className="flex items-center gap-1 bg-transparent">
-          <button className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 hover:bg-gray-100">
-            &laquo;
-          </button>
-          <button className="w-8 h-8 flex items-center justify-center rounded-md bg-[#ffdada] text-[#645555] font-medium">
-            1
-          </button>
-          <button className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 hover:bg-gray-100">
-            2
-          </button>
-          <button className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 hover:bg-gray-100">
-            3
-          </button>
-          <button className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 hover:bg-gray-100">
-            &raquo;
-          </button>
-        </nav>
-      </div>
+      {pageCount > 1 && (
+        <div className="flex justify-center mt-6">
+          <nav
+            aria-label="게시판 페이지"
+            className="flex items-center gap-1 bg-transparent"
+          >
+            <button
+              aria-label="이전 페이지"
+              disabled={page === 1}
+              onClick={() => updateBoard({ page: page - 1 })}
+              className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 hover:bg-gray-100"
+            >
+              &laquo;
+            </button>
+            {Array.from({ length: pageCount }, (_, i) => (
+              <button
+                key={i}
+                aria-current={page === i + 1 ? "page" : undefined}
+                onClick={() => updateBoard({ page: i + 1 })}
+                className={`w-8 h-8 flex items-center justify-center rounded-md ${
+                  page === i + 1
+                    ? "bg-[#ffdada] text-[#645555] font-medium"
+                    : "border border-gray-300 hover:bg-gray-100"
+                }`}
+              >
+                {i + 1}
+              </button>
+            ))}
+            <button
+              aria-label="다음 페이지"
+              disabled={page === pageCount}
+              onClick={() => updateBoard({ page: page + 1 })}
+              className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 hover:bg-gray-100"
+            >
+              &raquo;
+            </button>
+          </nav>
+        </div>
+      )}
     </div>
   );
 }

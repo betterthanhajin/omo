@@ -1,6 +1,8 @@
 "use client";
 import { X } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { screens } from "@/lib/navigation";
 
 export function OmoSidebar({
   isOpen,
@@ -11,7 +13,20 @@ export function OmoSidebar({
   onClose: () => void;
   isDarkMode: boolean;
 }) {
-  // 테마에 따른 색상 설정
+  const pathname = usePathname();
+
+  function handleMenuKey(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key !== "Tab") return;
+    const items =
+      event.currentTarget.querySelectorAll<HTMLElement>("button, a");
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.target === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
+
   const themeStyles = {
     sidebarBg: isDarkMode ? "#111827" : "#f3f4f6",
     sidebarText: isDarkMode ? "#e5e7eb" : "#1f2937",
@@ -71,42 +86,32 @@ export function OmoSidebar({
       <div className="sidebar-overlay" onClick={onClose}></div>
 
       {/* 사이드바 */}
-      <div className="sidebar p-4">
-        <div className="sidebar-close" onClick={onClose}>
+      <nav
+        className="sidebar p-4"
+        aria-label="메인 메뉴"
+        onKeyDown={handleMenuKey}
+      >
+        <button
+          type="button"
+          autoFocus
+          aria-label="메뉴 닫기"
+          className="sidebar-close"
+          onClick={onClose}
+        >
           <X size={24} />
-        </div>
-        <Link
-          href="/board"
-          className="sidebar-item block p-2"
-          onClick={onClose}
-        >
-          omo-board
-        </Link>
-        <Link
-          href="/guestbook"
-          className="sidebar-item block p-2"
-          onClick={onClose}
-        >
-          omo-guestbook
-        </Link>
-        <Link href="/game" className="sidebar-item block p-2" onClick={onClose}>
-          omo-game
-        </Link>
-        <Link
-          href="/road-map"
-          className="sidebar-item block p-2"
-          onClick={onClose}
-        >
-          omo-roadmap
-        </Link>
-        <Link
-          href="/space"
-          className="sidebar-item block p-2"
-          onClick={onClose}
-        >
-          omo-space
-        </Link>
-      </div>
+        </button>
+        {screens.map(({ href, name }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={pathname === href ? "page" : undefined}
+            className="sidebar-item block p-2"
+            onClick={onClose}
+          >
+            {name}
+          </Link>
+        ))}
+      </nav>
     </>
   );
 }

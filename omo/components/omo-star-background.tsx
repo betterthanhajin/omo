@@ -1,35 +1,44 @@
-// components/StarBackground.js
 import React, { useEffect, useRef } from "react";
 import styled from "styled-components";
 
+interface Star {
+  x: number;
+  y: number;
+  radius: number;
+  opacity: number;
+  originalOpacity: number;
+  blinking: boolean;
+  blinkSpeed: number;
+  blinkDirection: number;
+  hue: number;
+}
+
 const StarBackground = () => {
-  const canvasRef = useRef(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null) return;
-    const ctx = (canvas as HTMLCanvasElement).getContext("2d");
-    let animationFrameId: any;
-    let stars: any[] = [];
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    let animationFrameId: number;
+    let disposed = false;
+    let stars: Star[] = [];
 
     // 캔버스 크기 설정
     const setCanvasSize = () => {
-      (canvas as HTMLCanvasElement).width = window.innerWidth;
-      (canvas as HTMLCanvasElement).height = window.innerHeight;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
     };
 
     // 별 생성 함수
     const createStars = () => {
       stars = [];
-      const starCount = Math.floor(
-        ((canvas as HTMLCanvasElement).width *
-          (canvas as HTMLCanvasElement).height) /
-          3000
-      );
+      const starCount = Math.floor((canvas.width * canvas.height) / 3000);
 
       for (let i = 0; i < starCount; i++) {
-        const x = Math.random() * (canvas as HTMLCanvasElement).width;
-        const y = Math.random() * (canvas as HTMLCanvasElement).height;
+        const x = Math.random() * canvas.width;
+        const y = Math.random() * canvas.height;
         const radius = Math.random() * 1.5 + 0.5;
         const opacity = Math.random() * 0.8 + 0.2;
         const blinking = Math.random() > 0.7; // 깜빡이는 별은 30%
@@ -52,12 +61,7 @@ const StarBackground = () => {
 
     // 별 그리기 함수
     const drawStars = () => {
-      (ctx as CanvasRenderingContext2D).clearRect(
-        0,
-        0,
-        (canvas as HTMLCanvasElement).width,
-        (canvas as HTMLCanvasElement).height
-      );
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       stars.forEach((star) => {
         // 깜빡임 효과
@@ -73,29 +77,19 @@ const StarBackground = () => {
         }
 
         // 별 그리기
-        (ctx as CanvasRenderingContext2D).beginPath();
-        (ctx as CanvasRenderingContext2D).arc(
-          star.x,
-          star.y,
-          star.radius,
-          0,
-          Math.PI * 2
-        );
-        (
-          ctx as CanvasRenderingContext2D
-        ).fillStyle = `hsla(${star.hue}, 100%, 80%, ${star.opacity})`;
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${star.hue}, 100%, 80%, ${star.opacity})`;
 
         // 큰 별은 빛남 효과 추가
         if (star.radius > 1.2) {
-          (ctx as CanvasRenderingContext2D).shadowBlur = star.radius * 5;
-          (
-            ctx as CanvasRenderingContext2D
-          ).shadowColor = `hsla(${star.hue}, 100%, 70%, ${star.opacity})`;
+          ctx.shadowBlur = star.radius * 5;
+          ctx.shadowColor = `hsla(${star.hue}, 100%, 70%, ${star.opacity})`;
         } else {
-          (ctx as CanvasRenderingContext2D).shadowBlur = 0;
+          ctx.shadowBlur = 0;
         }
 
-        (ctx as CanvasRenderingContext2D).fill();
+        ctx.fill();
       });
 
       // 별똥별 효과 (랜덤하게)
@@ -110,7 +104,7 @@ const StarBackground = () => {
     // 별똥별 생성 및 애니메이션
     const createShootingStar = () => {
       const start = {
-        x: Math.random() * (canvas as HTMLCanvasElement).width,
+        x: Math.random() * canvas.width,
         y: 0,
       };
 
@@ -131,6 +125,7 @@ const StarBackground = () => {
       };
 
       const animateShootingStar = () => {
+        if (disposed) return;
         shootingStar.progress += shootingStar.speed;
 
         if (shootingStar.progress < 1) {
@@ -138,9 +133,9 @@ const StarBackground = () => {
           const currentY = start.y + (end.y - start.y) * shootingStar.progress;
 
           // 별똥별 그리기
-          (ctx as CanvasRenderingContext2D).beginPath();
-          (ctx as CanvasRenderingContext2D).moveTo(currentX, currentY);
-          (ctx as CanvasRenderingContext2D).lineTo(
+          ctx.beginPath();
+          ctx.moveTo(currentX, currentY);
+          ctx.lineTo(
             currentX -
               Math.cos(angle) *
                 (shootingStar.width * 10 * (1 - shootingStar.progress)),
@@ -149,9 +144,7 @@ const StarBackground = () => {
                 (shootingStar.width * 10 * (1 - shootingStar.progress))
           );
 
-          const gradient = (
-            ctx as CanvasRenderingContext2D
-          ).createLinearGradient(
+          const gradient = ctx.createLinearGradient(
             currentX,
             currentY,
             currentX - Math.cos(angle) * (shootingStar.width * 10),
@@ -161,9 +154,9 @@ const StarBackground = () => {
           gradient.addColorStop(0, "rgba(255, 255, 255, 0.8)");
           gradient.addColorStop(1, "rgba(80, 180, 255, 0)");
 
-          (ctx as CanvasRenderingContext2D).strokeStyle = gradient;
-          (ctx as CanvasRenderingContext2D).lineWidth = shootingStar.width;
-          (ctx as CanvasRenderingContext2D).stroke();
+          ctx.strokeStyle = gradient;
+          ctx.lineWidth = shootingStar.width;
+          ctx.stroke();
 
           requestAnimationFrame(animateShootingStar);
         }
@@ -173,10 +166,11 @@ const StarBackground = () => {
     };
 
     // 이벤트 리스너 설정
-    window.addEventListener("resize", () => {
+    const handleResize = () => {
       setCanvasSize();
       createStars();
-    });
+    };
+    window.addEventListener("resize", handleResize);
 
     // 마우스 움직임에 따라 별들이 미세하게 반응
     const handleMouseMove = (e: MouseEvent) => {
@@ -204,13 +198,13 @@ const StarBackground = () => {
     window.addEventListener("mousemove", handleMouseMove);
 
     // 초기화 및 애니메이션 시작
-    setCanvasSize();
-    createStars();
+    handleResize();
     drawStars();
 
     // 클린업 함수
     return () => {
-      window.removeEventListener("resize", setCanvasSize);
+      disposed = true;
+      window.removeEventListener("resize", handleResize);
       window.removeEventListener("mousemove", handleMouseMove);
       cancelAnimationFrame(animationFrameId);
     };

@@ -5,51 +5,36 @@ import omoLogo from "@/public/omo-logo.png";
 import Link from "next/link";
 import { MenuIcon } from "lucide-react";
 import { useMobileSizeCheck } from "@/lib/hook/use-mobile-size-check";
-import { OmoSidebar } from "@/components/omo-sidebar"; // 사이드바 컴포넌트 임포트
-import { useAutoThemeSwitching } from "@/lib/hook/use-auto-theme";
+import { OmoSidebar } from "@/components/omo-sidebar";
+
 export function OmoHeader({
   handleSwitchToggle,
-  conceptName,
-  isRandomEnabled,
+  switchEnabled,
   isDarkMode,
   toggleTheme,
 }: {
-  handleSwitchToggle: (isRandomEnabled: boolean) => void;
-  conceptName: string;
-  isRandomEnabled: boolean;
+  handleSwitchToggle: (switchEnabled: boolean) => void;
+  switchEnabled: boolean;
   isDarkMode: boolean;
   toggleTheme: () => void;
 }) {
-  const [currentDate, setCurrentDate] = useState("");
   const [isSidebarOpen, setSidebarOpen] = useState(false);
-  const headerRef = useRef<HTMLDivElement>(null);
-  const sliderRef = useRef<HTMLSpanElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
   const isMobile = useMobileSizeCheck();
-  const [currentTheme, setCurrentTheme] = useState("retro");
-  const {
-    autoSwitchEnabled,
-    currentMode,
-    currentInfo,
-    toggleAutoSwitch,
-    changeMode,
-  } = useAutoThemeSwitching(false, "time", setCurrentTheme);
+
+  function closeSidebar() {
+    setSidebarOpen(false);
+    menuRef.current?.focus();
+  }
 
   useEffect(() => {
-    setCurrentDate(new Date().toLocaleDateString());
-    // 헤더의 높이를 CSS 변수로 설정
-    if (headerRef.current) {
-      const height = headerRef.current.offsetHeight;
-      document.documentElement.style.setProperty(
-        "--header-height",
-        `${height}px`
-      );
+    if (!isSidebarOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") closeSidebar();
     }
-  }, []);
-
-  // 사이드바 토글 함수
-  const toggleSidebar = () => {
-    setSidebarOpen(!isSidebarOpen);
-  };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isSidebarOpen]);
 
   // 테마에 따른 색상 설정
   const themeStyles = {
@@ -92,7 +77,7 @@ export function OmoHeader({
       {isSidebarOpen && (
         <OmoSidebar
           isOpen={isSidebarOpen}
-          onClose={() => setSidebarOpen(false)}
+          onClose={closeSidebar}
           isDarkMode={isDarkMode}
         />
       )}
@@ -104,16 +89,17 @@ export function OmoHeader({
           backgroundColor: themeStyles.backgroundColor,
           color: themeStyles.textColor,
         }}
-        ref={headerRef}
       >
         <div className="flex items-center sm:gap-2">
-          <MenuIcon
-            onClick={() => {
-              console.log("menu icon clicked");
-              toggleSidebar();
-            }}
-            className="cursor-pointer"
-          />
+          <button
+            ref={menuRef}
+            type="button"
+            aria-label="메뉴 열기"
+            aria-expanded={isSidebarOpen}
+            onClick={() => setSidebarOpen(true)}
+          >
+            <MenuIcon />
+          </button>
         </div>
         <div className="text-center flex items-center">
           <Link href="/" className="flex items-center gap-2">
@@ -131,7 +117,13 @@ export function OmoHeader({
         {/* 스위치들을 가로로 배치 */}
         <div className="flex items-center gap-4">
           {/* 테마 전환 아이콘 (해/달) */}
-          <div className="theme-icon" onClick={toggleTheme}>
+          <button
+            type="button"
+            className="theme-icon"
+            aria-label="다크 모드"
+            aria-pressed={isDarkMode}
+            onClick={toggleTheme}
+          >
             {isDarkMode ? (
               // 달 아이콘 (다크 모드)
               <svg
@@ -171,77 +163,24 @@ export function OmoHeader({
                 <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
               </svg>
             )}
-          </div>
+          </button>
 
-          {/* 기존 랜덤 기능 스위치 */}
+          {/* 화면 전환 스위치 */}
           <div>
             <label className="switch">
               <input
                 type="checkbox"
-                checked={isRandomEnabled}
-                onChange={() => handleSwitchToggle(!isRandomEnabled)}
+                aria-label="켤 때 다음 화면으로 이동"
+                checked={switchEnabled}
+                onChange={() => handleSwitchToggle(!switchEnabled)}
               />
               <span
                 className={`slider round ${
-                  isRandomEnabled ? "bg-pink-400" : "bg-gray-400"
+                  switchEnabled ? "bg-pink-400" : "bg-gray-400"
                 }`}
-                ref={sliderRef}
               ></span>
             </label>
           </div>
-          {/* <>
-            <div className="text-xs">
-              <div>
-                <div className="flex gap-2">
-                  <label className="flex items-center gap-1">
-                    <input
-                      type="radio"
-                      value="time"
-                      checked={currentMode === "time"}
-                      onChange={() => changeMode("time")}
-                    />
-                    <span>시간대별</span>
-                  </label>
-                  <label className="flex items-center gap-1">
-                    <input
-                      type="radio"
-                      value="weather"
-                      checked={currentMode === "weather"}
-                      onChange={() => changeMode("weather")}
-                    />
-                    <span>날씨별</span>
-                  </label>
-                  <label className="flex items-center gap-1">
-                    <input
-                      type="radio"
-                      value="season"
-                      checked={currentMode === "season"}
-                      onChange={() => changeMode("season")}
-                    />
-                    <span>계절별</span>
-                  </label>
-                </div>
-
-                {currentInfo && (
-                  <div>
-                    {currentMode === "time" && (
-                      <p>현재 시간대: {currentInfo.period}</p>
-                    )}
-                    {currentMode === "weather" && (
-                      <p>
-                        현재 날씨: {currentInfo.condition}, 온도:{" "}
-                        {currentInfo.temp}
-                        °C
-                      </p>
-                    )}
-                    {currentMode === "season" && (
-                      <p>현재 계절: {currentInfo.season}</p>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </> */}
         </div>
       </header>
     </>

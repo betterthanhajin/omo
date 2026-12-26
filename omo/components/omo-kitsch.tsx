@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useDragControls } from "framer-motion";
 
@@ -17,13 +17,6 @@ const popArtColors = [
 
 // 캔 패턴에 사용할 수 있는 스타일 옵션
 const patternStyles = ["dotted", "striped", "zigzag", "none"];
-
-// 효과음을 위한 소리 파일들 (실제 구현 시 경로 조정 필요)
-const soundEffects = {
-  drag: "/sounds/drag.mp3",
-  click: "/sounds/click.mp3",
-  pop: "/sounds/pop.mp3",
-};
 
 type AnimationType = "rotate" | "pulse" | "bounce" | "shake" | "flip" | "";
 type PatternType = "dotted" | "striped" | "zigzag" | "none";
@@ -64,7 +57,6 @@ const CampbellSoupCan: React.FC<CampbellSoupCanProps> = ({
   const [isAnimating, setIsAnimating] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
-  const audioRef = useRef<HTMLAudioElement>(null);
 
   // 크기에 따른 스타일 설정
   const getSizeStyle = () => {
@@ -117,16 +109,6 @@ const CampbellSoupCan: React.FC<CampbellSoupCanProps> = ({
     }
   }, [isShaking]);
 
-  // 효과음 재생 함수
-  const playSound = (type: "drag" | "click" | "pop") => {
-    if (audioRef.current) {
-      audioRef.current.src = soundEffects[type];
-      audioRef.current
-        .play()
-        .catch((e) => console.error("Audio play failed:", e));
-    }
-  };
-
   const getAnimationClass = () => {
     if (isShaking) return "animate-shake";
 
@@ -149,25 +131,18 @@ const CampbellSoupCan: React.FC<CampbellSoupCanProps> = ({
   const controls = useDragControls();
 
   const handleCanClick = () => {
-    playSound("click");
     setIsShaking(true);
     onClick(id);
   };
 
   const handleCanDoubleClick = () => {
-    playSound("pop");
     onDoubleClick(id);
-  };
-
-  const handleDragStart = () => {
-    playSound("drag");
   };
 
   return (
     <motion.div
       drag
       dragControls={controls}
-      onDragStart={handleDragStart}
       onDragEnd={(event, info) => onDragEnd(id, info.point.x, info.point.y)}
       dragMomentum={true}
       whileDrag={{ scale: 1.1, zIndex: 100 }}
@@ -214,9 +189,6 @@ const CampbellSoupCan: React.FC<CampbellSoupCanProps> = ({
           </div>
         </div>
       </div>
-
-      {/* 효과음을 위한 오디오 요소 */}
-      <audio ref={audioRef} />
     </motion.div>
   );
 };

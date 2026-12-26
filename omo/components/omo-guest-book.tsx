@@ -3,18 +3,18 @@ import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import BrickBackground from "./brick-background";
 
+// 벽돌 색상 정의 - 더 벽돌스러운 색상으로 변경
+const brickColors = [
+  "#c1272d", // 벽돌색 1
+  "#d4574c", // 벽돌색 2
+  "#b55b52", // 벽돌색 3
+  "#a74b45", // 벽돌색 4
+  "#9e4238", // 벽돌색 5
+  "#8d3e2f", // 벽돌색 6
+];
+
 // 진짜 벽돌 같은 배경을 위한 컴포넌트
 const BrickWall = () => {
-  // 벽돌 색상 정의 - 더 벽돌스러운 색상으로 변경
-  const brickColors = [
-    "#c1272d", // 벽돌색 1
-    "#d4574c", // 벽돌색 2
-    "#b55b52", // 벽돌색 3
-    "#a74b45", // 벽돌색 4
-    "#9e4238", // 벽돌색 5
-    "#8d3e2f", // 벽돌색 6
-  ];
-
   const [brickColor, setbrickColor] = useState(brickColors[0]);
 
   // 모르타르(벽돌 사이 시멘트) 색상
@@ -282,10 +282,14 @@ const PostItBoard = () => {
 
 const OmoGuestbook = () => {
   return (
-    <section className="w-full min-h-screen overflow-hidden relative">
+    <div
+      role="region"
+      aria-label="방명록"
+      className="w-full min-h-screen overflow-hidden relative"
+    >
       <BrickBackground />
       <PostItBoard />
-    </section>
+    </div>
   );
 };
 
