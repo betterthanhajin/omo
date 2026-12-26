@@ -1,3 +1,4 @@
+import { showNotes } from "./guestbook-fixture";
 import { expect, test } from "@playwright/test";
 
 test.use({
@@ -42,7 +43,7 @@ for (const [path, title] of [
     }
   );
 }
-test("a temporary guest note can be added, edited and revisited in the same screen", async ({
+test("guestbook changes survive reload and author deletion", async ({
   page,
 }) => {
   await page.goto("/guestbook");
@@ -52,9 +53,16 @@ test("a temporary guest note can be added, edited and revisited in the same scre
   await page.getByText("테스트 메모", { exact: true }).click();
   const editing = page.getByRole("textbox", { name: "메모 편집" });
   await editing.fill("수정한 메모");
-  await editing.blur();
+  await page.getByRole("button", { name: "수정 저장" }).click();
   await expect(page.getByText("수정한 메모", { exact: true })).toBeVisible();
   await page.reload();
+  const card = page.getByRole("listitem").filter({ hasText: "수정한 메모" });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "메모 삭제" }).click();
+  await card.getByRole("button", { name: "삭제 확인" }).click();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(input).toBeEnabled();
   await expect(page.getByText("수정한 메모", { exact: true })).toHaveCount(0);
 });
 test("game controls change counts and preserve selections across modes", async ({
@@ -90,6 +98,7 @@ test("the chosen light theme follows navigation and reload", async ({
 test("reorder guestbook notes with the grip or arrow keys", async ({
   page,
 }) => {
+  await showNotes(page);
   await page.goto("/guestbook");
   const grip = page.getByRole("button", { name: "1번 메모 이동", exact: true });
   const notes = page.getByRole("listitem");
@@ -98,6 +107,8 @@ test("reorder guestbook notes with the grip or arrow keys", async ({
   await grip.press("ArrowLeft");
   await expect(notes.first()).toContainText("첫 번째 메모");
   await grip.press("ArrowDown");
+  await expect(notes.nth(2)).toContainText("첫 번째 메모");
+  await page.reload();
   await expect(notes.nth(2)).toContainText("첫 번째 메모");
 });
 test("cans drag and stack without toggling selection", async ({ page }) => {

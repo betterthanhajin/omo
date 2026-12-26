@@ -7,8 +7,13 @@ export default defineConfig({
   testDir: "./tests",
   use: { baseURL, channel: process.env.PLAYWRIGHT_CHANNEL },
   webServer: {
-    command: `npm run dev -- --hostname 127.0.0.1 --port ${port}`,
+    command: `npm run ${process.env.PLAYWRIGHT_PRODUCTION === "1" ? "start" : "dev"} -- --hostname 127.0.0.1 --port ${port}`,
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    // Never publish test notes to a developer's guestbook.
+    env: {
+      OMO_GUESTBOOK_FILE: "test-results/guestbook-" + process.pid + ".json",
+      VERCEL: "0",
+    },
+    reuseExistingServer: false,
   },
 });
