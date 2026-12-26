@@ -8,7 +8,14 @@ type Entry = {
   created: number;
   version: number;
 };
-export type Book = { nextId: number; notes: Entry[] };
+export type WriteRecord = {
+  at: number;
+  owner: string;
+  method: "POST" | "PATCH";
+  operation?: string;
+  digest?: string;
+};
+export type Book = { nextId: number; notes: Entry[]; recent?: WriteRecord[] };
 export type Note = Pick<Entry, "id" | "version" | "content"> & {
   mine: boolean;
 };
@@ -33,6 +40,14 @@ export function readBook(json: string): Book {
     !Number.isSafeInteger(book?.nextId) ||
     book.nextId < 1 ||
     !Array.isArray(book.notes) ||
+    (book.recent !== undefined &&
+      (!Array.isArray(book.recent) ||
+        !book.recent.every(
+          (r) =>
+            Number.isFinite(r.at) &&
+            typeof r.owner === "string" &&
+            (r.method === "POST" || r.method === "PATCH")
+        ))) ||
     !book.notes.every(
       (n) =>
         Number.isSafeInteger(n.id) &&
@@ -84,7 +99,12 @@ export function parseChange(method: string, value: unknown): Change {
   throw new GuestbookError(405);
 }
 
-export function applyChange(book: Book, change: Change, owner: string): Book {
+export function applyChange(
+  book: Book,
+  change: Change,
+  owner: string,
+  moderator = false
+): Book {
   if (change.method === "POST") {
     if (change.operation) {
       const previous = book.notes.find(
@@ -114,7 +134,8 @@ export function applyChange(book: Book, change: Change, owner: string): Book {
   }
   const note = book.notes.find((n) => n.id === change.id);
   if (!note) throw new GuestbookError(404);
-  if (note.owner !== owner) throw new GuestbookError(403);
+  if (note.owner !== owner && !(moderator && change.method === "DELETE"))
+    throw new GuestbookError(403);
   if (note.version !== change.version) throw new GuestbookError(409);
   const notes =
     change.method === "DELETE"

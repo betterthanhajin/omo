@@ -91,8 +91,10 @@ export function messageFor(error: unknown) {
         return "이미 삭제된 메모예요. 새로고침해 주세요.";
       case 409:
         return "다른 곳에서 바뀐 메모예요. 수정한 내용을 복사한 뒤 새로고침해 주세요.";
+      case 422:
+        return "내용을 입력하고 링크는 두 개까지만 넣어 주세요.";
       case 429:
-        return "메모는 1분에 5개까지 남길 수 있어요.";
+        return "같은 내용이 반복되거나 요청이 많아요. 1분 뒤에 다시 시도해 주세요.";
       case 507:
         return "방명록이 가득 찼어요. 운영자에게 알려 주세요.";
     }

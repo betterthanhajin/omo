@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "test": "playwright test",
-    "post": "node scripts/new-post.mjs"
+    "post": "node scripts/new-post.mjs",
+    "guestbook:admin": "node scripts/guestbook-admin.mjs"
   },
   "dependencies": {
     "@vercel/blob": "3.0.1",
