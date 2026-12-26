@@ -1,3 +1,4 @@
+import { showNotes } from "./guestbook-fixture";
 import { expect, test } from "@playwright/test";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -121,11 +122,13 @@ test("page two is reachable, survives a reload and resets on search", async ({
 test("the last guestbook note is reachable by scrolling the page", async ({
   page,
 }) => {
+  await showNotes(page);
   await page.goto("/guestbook");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { name: "방명록" })).toBeInViewport({
     ratio: 0.95,
   });
+  await expect(page.getByText("열두번째 메모")).toBeVisible();
   await main.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
