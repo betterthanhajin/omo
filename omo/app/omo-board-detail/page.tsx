@@ -1,69 +1,96 @@
-"use client";
-import React, { useState, useEffect } from "react";
-import { Sticker, ArrowLeft } from "lucide-react";
-import { useSearchParams, useRouter } from "next/navigation";
-import { omoActions, omoState } from "@/lib/state/omo-state";
+import { cache } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { BoardReturnLink } from "@/components/board-return-link";
+import { Wordmark, StudioScene } from "@/components/studio/art";
+import { SaveButton } from "@/components/studio/save-button";
+import s from "@/components/studio/studio.module.css";
+import { boardHref, boardState } from "@/lib/board";
+import { CatalogUnavailable } from "@/components/catalog-unavailable";
+import { readerCatalog } from "@/lib/editor/store";
 
-interface OmoContent {
-  index: string;
-  title: string;
-  contents: string;
-}
+type Params = Record<string, string | string[] | undefined>;
+type Props = { searchParams: Promise<Params> };
 
-function OmoBoardDetailContent() {
-  const [contentData, setContentData] = useState<OmoContent[]>([]);
-  const [selectedIndex, setSelectedIndex] = useState<string | null>(null);
-  const searchParams = useSearchParams();
-  const router = useRouter();
-
-  useEffect(() => {
-    setSelectedIndex(searchParams.get("index") ?? "");
-    setContentData(omoState.omoDummyData);
-  }, [searchParams]);
-
-  const handleGoBack = () => {
-    // This will navigate back while preserving history
-    router.back();
-    // TODO: 되돌아길경우 omo-retro가 렌더링안되게 하기
-    omoActions.setShowThemeRandering(false);
+const findPost = cache(async (index: Params["index"]) => {
+  if (typeof index !== "string") return {};
+  const posts = await readerCatalog(index).catch(() => null);
+  if (!posts) return { unavailable: true };
+  const pos = posts.findIndex((p) => p.index === index.normalize("NFC"));
+  if (pos < 0) return {};
+  return {
+    post: posts[pos],
+    next: posts.length > 1 ? posts[(pos + 1) % posts.length] : undefined,
   };
+});
 
-  return (
-    <div className="bg-[#ffdada] w-full h-full overflow-hidden">
-      <div className="p-4">
-        <button
-          onClick={handleGoBack}
-          className="flex items-center gap-2 text-gray-700 hover:text-gray-900 transition-colors"
-        >
-          <ArrowLeft size={20} />
-          <span>돌아가기</span>
-        </button>
-      </div>
-
-      {contentData.map(
-        (content) =>
-          content.index === selectedIndex && (
-            <div className="w-full h-full p-8" key={content.index}>
-              <h2>{content.title}</h2>
-              <div key={content.index}>{content.contents}</div>
-            </div>
-          )
-      )}
-
-      {contentData.length === 0 && (
-        <div className="p-8 flex flex-col justify-center items-center w-full h-full">
-          <Sticker size={50} />
-          <p className="text-center">블로그 글을 선택해주세요!</p>
-        </div>
-      )}
-    </div>
-  );
+export async function generateMetadata({ searchParams }: Props) {
+  const { post } = await findPost((await searchParams).index);
+  return post
+    ? { title: post.title + " | OMO", description: post.text.slice(0, 160) }
+    : { robots: { index: false } };
 }
 
-export default function OmoBoardDetail() {
+export default async function OmoBoardDetail({ searchParams }: Props) {
+  const params = await searchParams;
+  const { post, next, unavailable } = await findPost(params.index);
+  if (unavailable) return <CatalogUnavailable />;
+  const state = boardState((key) => {
+    const value = params[key];
+    return (Array.isArray(value) ? value[0] : value) ?? null;
+  });
   return (
-    <React.Suspense fallback={<div>Loading...</div>}>
-      <OmoBoardDetailContent />
-    </React.Suspense>
+    <main className={s.studio}>
+      <div className={s.reading}>
+        <header className={s.readerNav}>
+          <BoardReturnLink href={boardHref(state)} />
+          <Wordmark />
+          {post && <SaveButton key={post.index} id={post.index} />}
+        </header>
+        {post ? (
+          <>
+            <article className={s.reader}>
+              <div className={s.tags}>
+                {post.tags.map((tag) => (
+                  <Link
+                    key={tag}
+                    href={boardHref({ query: "", tag, view: "card", page: 1 })}
+                  >
+                    #{tag}
+                  </Link>
+                ))}
+              </div>
+              <h1>{post.title}</h1>
+              {(post.author || post.date) && (
+                <div className={s.byline}>
+                  {post.author}{" "}
+                  {post.date && <time dateTime={post.date}>{post.date}</time>}
+                </div>
+              )}
+              {/* markdown-it escapes raw HTML before rendering the post. */}
+              <div
+                className={s.prose}
+                dangerouslySetInnerHTML={{ __html: post.html }}
+              />
+              <StudioScene />
+            </article>
+            {next && (
+              <Link
+                className={s.next}
+                href={boardHref(state, next.index)}
+                replace
+              >
+                <span>
+                  다음 글<strong>{next.title}</strong>
+                </span>
+                <ArrowRight size={22} />
+              </Link>
+            )}
+          </>
+        ) : (
+          <p role="status">게시글을 찾을 수 없습니다.</p>
+        )}
+      </div>
+    </main>
   );
 }

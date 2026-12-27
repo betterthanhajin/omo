@@ -1,607 +1,231 @@
-import React, { useState, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
-import { useDragControls } from "framer-motion";
+"use client";
 
-const popArtColors = [
-  "#FF6B6B",
-  "#4ECDC4",
-  "#45B7D1",
-  "#FDCB6E",
-  "#6C5CE7",
-  "#E84393",
-  "#74B9FF",
-  "#55EFC4",
-  "#FFA502",
-  "#D980FA",
+import { useRef, useState } from "react";
+import { motion, useMotionValue } from "framer-motion";
+import { Grid2X2, Move, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import s from "./studio/game.module.css";
+
+const flavors = [
+  "TOMATO",
+  "CHICKEN",
+  "MUSHROOM",
+  "VEGETABLE",
+  "BEEF",
+  "ONION",
+  "POTATO",
+  "CLAM",
+  "BROCCOLI",
+  "CELERY",
 ];
+const colors = [
+  "#fb817c",
+  "#a3afff",
+  "#ffbf69",
+  "#85d6bb",
+  "#d59aee",
+  "#7bc9f2",
+];
+const animations = [s.bob, s.rock, s.pulse, ""];
+const defaultCount = 32;
 
-// 캔 패턴에 사용할 수 있는 스타일 옵션
-const patternStyles = ["dotted", "striped", "zigzag", "none"];
-
-// 효과음을 위한 소리 파일들 (실제 구현 시 경로 조정 필요)
-const soundEffects = {
-  drag: "/sounds/drag.mp3",
-  click: "/sounds/click.mp3",
-  pop: "/sounds/pop.mp3",
-};
-
-type AnimationType = "rotate" | "pulse" | "bounce" | "shake" | "flip" | "";
-type PatternType = "dotted" | "striped" | "zigzag" | "none";
-
-interface CampbellSoupCanProps {
-  id: number;
-  delay: number;
-  animationType: AnimationType;
-  backgroundColor: string;
-  textColor: string;
-  patternType: PatternType;
-  canSize: "small" | "medium" | "large";
-  label: string;
-  isStacked: boolean;
-  stackOrder: number;
-  onDragEnd: (id: number, x: number, y: number) => void;
-  onClick: (id: number) => void;
-  onDoubleClick: (id: number) => void;
-  position?: { x: number; y: number };
+function createCans(count: number, seed: number) {
+  return Array.from({ length: count }, (_, id) => ({
+    id,
+    label: flavors[(seed + id * 7) % flavors.length],
+    color: colors[(id + Math.floor(id / 5) + seed) % colors.length],
+    animation: (id + seed) % animations.length,
+    selected: false,
+    removed: false,
+  }));
 }
+type Can = ReturnType<typeof createCans>[number];
 
-const CampbellSoupCan: React.FC<CampbellSoupCanProps> = ({
-  id,
-  delay,
-  animationType,
-  backgroundColor,
-  textColor,
-  patternType,
-  canSize,
-  label,
-  isStacked,
-  stackOrder,
-  onDragEnd,
-  onClick,
-  onDoubleClick,
-  position,
-}) => {
-  const [isAnimating, setIsAnimating] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-  const [isShaking, setIsShaking] = useState(false);
-  const audioRef = useRef<HTMLAudioElement>(null);
-
-  // 크기에 따른 스타일 설정
-  const getSizeStyle = () => {
-    switch (canSize) {
-      case "small":
-        return "w-16 h-24";
-      case "large":
-        return "w-24 h-32";
-      default:
-        return "w-20 h-28";
+function SoupCan({
+  can,
+  board,
+  toggle,
+  animate,
+}: {
+  can: Can;
+  board: React.RefObject<HTMLDivElement>;
+  toggle: () => void;
+  animate: () => void;
+}) {
+  const dragged = useRef(false);
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const ref = useRef<HTMLButtonElement>(null);
+  function snap() {
+    const current = ref.current!;
+    const area = board.current!;
+    const a = current.getBoundingClientRect();
+    const bounds = area.getBoundingClientRect();
+    for (const other of Array.from(area.children)) {
+      if (other === current || other.tagName !== "BUTTON") continue;
+      const b = other.getBoundingClientRect();
+      if (Math.hypot(a.left - b.left, a.top - b.top) > 32) continue;
+      const dx = b.left + (b.right + 10 <= bounds.right ? 10 : -10) - a.left;
+      const dy = b.top + (b.top - 10 >= bounds.top ? -10 : 10) - a.top;
+      x.set(x.get() + dx);
+      y.set(y.get() + dy);
+      break;
     }
-  };
-
-  // 패턴 스타일 적용
-  const getPatternStyle = () => {
-    switch (patternType) {
-      case "dotted":
-        return {
-          backgroundImage: `radial-gradient(${textColor} 10%, transparent 10%)`,
-          backgroundSize: "8px 8px",
-        };
-      case "striped":
-        return {
-          backgroundImage: `linear-gradient(45deg, ${textColor} 25%, transparent 25%, transparent 50%, ${textColor} 50%, ${textColor} 75%, transparent 75%, transparent)`,
-          backgroundSize: "10px 10px",
-        };
-      case "zigzag":
-        return {
-          backgroundImage: `linear-gradient(135deg, ${textColor} 25%, transparent 25%), 
-                           linear-gradient(225deg, ${textColor} 25%, transparent 25%), 
-                           linear-gradient(315deg, ${textColor} 25%, transparent 25%), 
-                           linear-gradient(45deg, ${textColor} 25%, transparent 25%)`,
-          backgroundSize: "10px 10px",
-        };
-      default:
-        return {};
-    }
-  };
-
-  useEffect(() => {
-    const timer = setTimeout(() => setIsAnimating(true), delay);
-    return () => clearTimeout(timer);
-  }, [delay]);
-
-  // 흔들림 애니메이션을 위한 효과
-  useEffect(() => {
-    if (isShaking) {
-      const timer = setTimeout(() => setIsShaking(false), 500);
-      return () => clearTimeout(timer);
-    }
-  }, [isShaking]);
-
-  // 효과음 재생 함수
-  const playSound = (type: "drag" | "click" | "pop") => {
-    if (audioRef.current) {
-      audioRef.current.src = soundEffects[type];
-      audioRef.current
-        .play()
-        .catch((e) => console.error("Audio play failed:", e));
-    }
-  };
-
-  const getAnimationClass = () => {
-    if (isShaking) return "animate-shake";
-
-    switch (animationType) {
-      case "rotate":
-        return "animate-spin";
-      case "pulse":
-        return "animate-pulse";
-      case "bounce":
-        return "animate-bounce";
-      case "shake":
-        return "animate-shake";
-      case "flip":
-        return "animate-flip";
-      default:
-        return "";
-    }
-  };
-
-  const controls = useDragControls();
-
-  const handleCanClick = () => {
-    playSound("click");
-    setIsShaking(true);
-    onClick(id);
-  };
-
-  const handleCanDoubleClick = () => {
-    playSound("pop");
-    onDoubleClick(id);
-  };
-
-  const handleDragStart = () => {
-    playSound("drag");
-  };
-
+  }
   return (
-    <motion.div
+    <motion.button
+      type="button"
+      ref={ref}
+      className={s.can}
+      aria-label={"캔 " + (can.id + 1) + " " + can.label}
+      aria-pressed={can.selected}
       drag
-      dragControls={controls}
-      onDragStart={handleDragStart}
-      onDragEnd={(event, info) => onDragEnd(id, info.point.x, info.point.y)}
-      dragMomentum={true}
-      whileDrag={{ scale: 1.1, zIndex: 100 }}
-      initial={position ? { x: position.x, y: position.y } : false}
-      style={{
-        zIndex: isHovered ? 50 : stackOrder,
-        filter: isHovered ? "drop-shadow(0 0 8px rgba(0, 0, 0, 0.5))" : "none",
+      dragMomentum={false}
+      dragConstraints={board}
+      dragElastic={0}
+      onPointerDownCapture={() => {
+        dragged.current = false;
       }}
+      onDragStart={() => {
+        dragged.current = true;
+      }}
+      onDragEnd={snap}
+      whileDrag={{ zIndex: 5 }}
+      onClick={(event) => {
+        if (!dragged.current || !event.detail) toggle();
+      }}
+      onDoubleClick={animate}
+      style={{ x, y, color: can.color }}
     >
-      <div
-        className={`${getSizeStyle()} flex items-center justify-center cursor-pointer ${
-          isAnimating ? getAnimationClass() : ""
-        } transition-all duration-300 transform ${
-          isHovered ? "scale-110" : ""
-        }`}
-        onClick={handleCanClick}
-        onDoubleClick={handleCanDoubleClick}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
+      <span
+        className={s.tin + " " + animations[can.animation]}
+        style={{ animationDelay: -(can.id % 7) * 0.4 + "s" }}
       >
-        <div
-          className={`${getSizeStyle()} rounded-md flex flex-col items-center justify-center overflow-hidden border-2 border-gray-800 relative`}
-          style={{
-            backgroundColor,
-            ...getPatternStyle(),
-            transform: isStacked ? `rotate(${((id % 3) - 1) * 5}deg)` : "none",
-          }}
+        <span>CAMPBELLS</span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 14"
+          shapeRendering="crispEdges"
+          width="22"
+          height="20"
         >
-          {/* 상단 빨간 띠 */}
-          <div className="absolute top-0 w-full h-2 bg-red-600" />
-
-          {/* 캠벨 로고 */}
-          <div className="bg-white p-1 rounded mb-1 relative">
-            <span className="text-xs font-bold" style={{ color: textColor }}>
-              CAMPBELLS
-            </span>
-          </div>
-
-          {/* 스프 종류 (사용자 지정 라벨) */}
-          <div className="bg-white p-1 rounded">
-            <span className="text-xs font-bold" style={{ color: textColor }}>
-              {label || "SOUP"}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* 효과음을 위한 오디오 요소 */}
-      <audio ref={audioRef} />
-    </motion.div>
+          <path
+            fill="#433452"
+            d="M3 0h4v2h2V0h4v2h2v6h-2v2h-2v2H9v2H7v-2H5v-2H3V8H1V2h2z"
+          />
+          <path fill="currentColor" d="M3 2h4v2h2V2h4v6h-2v2H9v2H7v-2H5V8H3z" />
+          <path fill="#fff4de" d="M4 3h2v2H4z" />
+        </svg>
+        <span>{can.label}</span>
+      </span>
+    </motion.button>
   );
-};
-
-interface CanData {
-  id: number;
-  delay: number;
-  animationType: AnimationType;
-  backgroundColor: string;
-  textColor: string;
-  patternType: PatternType;
-  canSize: "small" | "medium" | "large";
-  label: string;
-  position?: { x: number; y: number };
-  isStacked: boolean;
-  stackOrder: number;
 }
 
 export default function OmoKitsch() {
-  const [cans, setCans] = useState<CanData[]>([]);
-  const [isGridView, setIsGridView] = useState(true);
-  const [selectedCanIds, setSelectedCanIds] = useState<number[]>([]);
-  const [stackedGroups, setStackedGroups] = useState<{
-    [key: string]: number[];
-  }>({});
-
-  // 크기 조절을 위한 상태
-  const [canCount, setCanCount] = useState(32);
-
-  // 스프 라벨 옵션
-  const soupLabels = [
-    "TOMATO",
-    "CHICKEN",
-    "MUSHROOM",
-    "VEGETABLE",
-    "BEEF",
-    "ONION",
-    "POTATO",
-    "CLAM",
-    "BROCCOLI",
-    "CELERY",
-  ];
-
-  const handleDragEnd = (id: number, x: number, y: number) => {
-    setCans((prevCans) =>
-      prevCans.map((can) =>
-        can.id === id ? { ...can, position: { x, y }, isStacked: false } : can
-      )
-    );
-
-    // 드래그 후 스택 그룹 업데이트
-    updateStackGroups();
-  };
-
-  const handleCanClick = (id: number) => {
-    // 선택 토글
-    setSelectedCanIds((prev) =>
-      prev.includes(id) ? prev.filter((canId) => canId !== id) : [...prev, id]
-    );
-  };
-
-  const handleCanDoubleClick = (id: number) => {
-    // 더블 클릭 시 애니메이션 변경
-    setCans((prevCans) =>
-      prevCans.map((can) =>
-        can.id === id
-          ? {
-              ...can,
-              animationType: getRandomAnimation(),
-              backgroundColor: getRandomColor(),
-              textColor: getRandomColor(),
-            }
+  const [count, setCount] = useState(defaultCount);
+  const [cans, setCans] = useState(() => createCans(defaultCount, 0));
+  const [round, setRound] = useState(0);
+  const [free, setFree] = useState(false);
+  const board = useRef<HTMLDivElement>(null);
+  const empty = cans.every((can) => can.removed);
+  const selected = cans.filter((can) => can.selected).length;
+  function reset() {
+    setRound(round + 1);
+    setCans(createCans(count, round + 1));
+  }
+  function animate(id?: number) {
+    setCans((prev) =>
+      prev.map((can) =>
+        (id === undefined ? can.selected : can.id === id)
+          ? { ...can, animation: (can.animation + 1) % animations.length }
           : can
       )
     );
-  };
-
-  // 두 요소 사이의 거리 계산
-  const getDistance = (x1: number, y1: number, x2: number, y2: number) => {
-    return Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
-  };
-
-  // 스택 그룹 업데이트 (가까운 캔들을 그룹화)
-  const updateStackGroups = () => {
-    const groups: { [key: string]: number[] } = {};
-    const processedCans: number[] = [];
-
-    cans.forEach((can: CanData) => {
-      if (processedCans.includes(can.id) || !can.position) return;
-
-      const group = [can.id];
-      processedCans.push(can.id);
-
-      cans.forEach((otherCan) => {
-        if (
-          can.id === otherCan.id ||
-          processedCans.includes(otherCan.id) ||
-          !otherCan.position
-        )
-          return;
-        if (can.position && otherCan.position) {
-          const distance = getDistance(
-            can.position.x,
-            can.position.y,
-            otherCan.position.x,
-            otherCan.position.y
-          );
-
-          if (distance < 50) {
-            // 50px 내의 캔들을 같은 그룹으로 처리
-            group.push(otherCan.id);
-            processedCans.push(otherCan.id);
-          }
-        }
-      });
-
-      if (group.length > 1) {
-        const groupKey = `group-${can.id}`;
-        groups[groupKey] = group;
-      }
-    });
-
-    setStackedGroups(groups);
-
-    // 스택 그룹에 속한 캔들의 isStacked 상태 업데이트
-    setCans((prevCans) =>
-      prevCans.map((can) => {
-        let isInStack = false;
-        let stackPos = 0;
-
-        Object.values(groups).forEach((group) => {
-          const idx = group.indexOf(can.id);
-          if (idx !== -1) {
-            isInStack = true;
-            stackPos = idx;
-          }
-        });
-
-        return {
-          ...can,
-          isStacked: isInStack,
-          stackOrder: isInStack ? stackPos : 0,
-        };
-      })
-    );
-  };
-
-  // 랜덤 애니메이션 선택
-  const getRandomAnimation = (): AnimationType => {
-    const animations: AnimationType[] = [
-      "rotate",
-      "pulse",
-      "bounce",
-      "shake",
-      "flip",
-      "",
-    ];
-    return animations[Math.floor(Math.random() * animations.length)];
-  };
-
-  // 랜덤 색상 선택
-  const getRandomColor = () => {
-    return popArtColors[Math.floor(Math.random() * popArtColors.length)];
-  };
-
-  // 랜덤 패턴 선택
-  const getRandomPattern = (): PatternType => {
-    return patternStyles[
-      Math.floor(Math.random() * patternStyles.length)
-    ] as PatternType;
-  };
-
-  // 랜덤 캔 크기 선택
-  const getRandomSize = () => {
-    const sizes = ["small", "medium", "large"];
-    return sizes[Math.floor(Math.random() * sizes.length)] as
-      | "small"
-      | "medium"
-      | "large";
-  };
-
-  // 랜덤 스프 라벨 선택
-  const getRandomLabel = () => {
-    return soupLabels[Math.floor(Math.random() * soupLabels.length)];
-  };
-
-  // 캔 갯수 변경 핸들러
-  const handleCanCountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setCanCount(Number(e.target.value));
-  };
-
-  // 전체 캔 삭제 및 리셋
-  const resetCans = () => {
-    generateCans(canCount);
-  };
-
-  // 선택한 캔들 삭제
-  const deleteSelectedCans = () => {
-    if (selectedCanIds.length === 0) return;
-
-    setCans((prevCans) =>
-      prevCans.filter((can) => !selectedCanIds.includes(can.id))
-    );
-    setSelectedCanIds([]);
-  };
-
-  // 선택한 캔들의 애니메이션 변경
-  const changeSelectedAnimations = () => {
-    if (selectedCanIds.length === 0) return;
-
-    setCans((prevCans) =>
-      prevCans.map((can) =>
-        selectedCanIds.includes(can.id)
-          ? { ...can, animationType: getRandomAnimation() }
-          : can
-      )
-    );
-  };
-
-  // 캔 생성 함수
-  const generateCans = (count: number) => {
-    const animations: AnimationType[] = [
-      "rotate",
-      "pulse",
-      "bounce",
-      "shake",
-      "flip",
-      "",
-    ];
-    const newCans: CanData[] = Array(count)
-      .fill(null)
-      .map((_, index) => ({
-        id: index,
-        delay: Math.random() * 5000,
-        animationType:
-          animations[Math.floor(Math.random() * animations.length)],
-        backgroundColor: getRandomColor(),
-        textColor: getRandomColor(),
-        patternType: getRandomPattern(),
-        canSize: getRandomSize(),
-        label: getRandomLabel(),
-        isStacked: false,
-        stackOrder: 0,
-      }));
-    setCans(newCans);
-  };
-
-  // 초기 캔 생성
-  useEffect(() => {
-    generateCans(canCount);
-  }, []);
-
-  // 뷰 전환 핸들러
-  const toggleView = () => {
-    setIsGridView(!isGridView);
-  };
+  }
 
   return (
-    <div className="w-full h-full flex flex-col mt-20">
-      {/* 컨트롤 패널 */}
-      <div className="bg-gray-100 p-4 sticky top-0 z-50 flex flex-wrap gap-2 items-center justify-between border-b border-gray-300">
-        <div className="flex flex-wrap gap-2 items-center">
-          <button
-            onClick={toggleView}
-            className="bg-purple-600 text-white px-3 py-1 rounded hover:bg-purple-700 transition"
-          >
-            {isGridView ? "자유 배치 모드" : "그리드 모드"}
+    <>
+      <div className={s.panel}>
+        <div className={s.actions}>
+          <button onClick={() => setFree(!free)}>
+            {free ? <Grid2X2 /> : <Move />}
+            {free ? "그리드 모드" : "자유 배치 모드"}
           </button>
-
-          <button
-            onClick={resetCans}
-            className="bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700 transition"
-          >
-            리셋
-          </button>
-
-          <button
-            onClick={deleteSelectedCans}
-            className={`px-3 py-1 rounded transition ${
-              selectedCanIds.length > 0
-                ? "bg-red-600 text-white hover:bg-red-700"
-                : "bg-gray-300 text-gray-500 cursor-not-allowed"
-            }`}
-            disabled={selectedCanIds.length === 0}
-          >
-            선택 삭제 ({selectedCanIds.length})
-          </button>
-
-          <button
-            onClick={changeSelectedAnimations}
-            className={`px-3 py-1 rounded transition ${
-              selectedCanIds.length > 0
-                ? "bg-green-600 text-white hover:bg-green-700"
-                : "bg-gray-300 text-gray-500 cursor-not-allowed"
-            }`}
-            disabled={selectedCanIds.length === 0}
-          >
+          <button onClick={() => animate()} disabled={!selected}>
+            <Sparkles />
             애니메이션 변경
           </button>
+          <button
+            onClick={() =>
+              setCans(
+                cans.map((can) =>
+                  can.selected
+                    ? { ...can, removed: true, selected: false }
+                    : can
+                )
+              )
+            }
+            disabled={!selected}
+          >
+            <Trash2 />
+            선택 삭제 ({selected})
+          </button>
+          <button onClick={reset}>
+            <RotateCcw />
+            리셋
+          </button>
         </div>
-
-        <div className="flex items-center gap-2">
-          <label htmlFor="canCount" className="text-sm font-medium">
-            캔 갯수:
+        <div className={s.range}>
+          <label htmlFor="count">
+            캔 개수 <b>{count}</b>
           </label>
           <input
-            id="canCount"
+            id="count"
+            style={
+              {
+                "--filled": ((count - 1) / 99) * 100 + "%",
+              } as React.CSSProperties
+            }
             type="range"
             min="1"
             max="100"
-            value={canCount}
-            onChange={handleCanCountChange}
-            className="w-32"
+            value={count}
+            onChange={(e) => setCount(e.target.valueAsNumber)}
           />
-          <span className="text-sm font-medium">{canCount}</span>
-          <button
-            onClick={() => generateCans(canCount)}
-            className="bg-indigo-600 text-white px-3 py-1 rounded hover:bg-indigo-700 transition"
-          >
-            적용
-          </button>
+          <button onClick={reset}>적용</button>
         </div>
       </div>
-
-      {/* 메인 캔버스 영역 */}
-      <div className="w-full flex-grow sm:overflow-hidden overflow-y-scroll scroll-width-none mt-4 relative">
-        {isGridView ? (
-          <div className="grid sm:grid-cols-8 grid-cols-2 gap-8 p-8">
-            {cans.map((can) => (
-              <CampbellSoupCan
+      <details className={s.help}>
+        <summary>캔을 누르거나 끌어 보세요.</summary>두 번 누르면 움직임이
+        바뀌어요. 캔을 가까이 끌어다 놓으면 서로 겹쳐져요. 여러 개를 선택해서
+        한꺼번에 바꾸거나 지울 수도 있어요.
+      </details>
+      <div ref={board} className={s.board} data-free={free} key={round}>
+        {/* Keep the original grid slots so deleting a can never moves another stack. */}
+        {!empty &&
+          cans.map((can) =>
+            can.removed ? (
+              <span key={can.id} className={s.empty} aria-hidden />
+            ) : (
+              <SoupCan
                 key={can.id}
-                id={can.id}
-                delay={can.delay}
-                animationType={can.animationType}
-                backgroundColor={can.backgroundColor}
-                textColor={can.textColor}
-                patternType={can.patternType}
-                canSize={can.canSize}
-                label={can.label}
-                isStacked={can.isStacked}
-                stackOrder={can.stackOrder}
-                onDragEnd={handleDragEnd}
-                onClick={handleCanClick}
-                onDoubleClick={handleCanDoubleClick}
+                can={can}
+                board={board}
+                toggle={() =>
+                  setCans((prev) =>
+                    prev.map((item) =>
+                      item.id === can.id
+                        ? { ...item, selected: !item.selected }
+                        : item
+                    )
+                  )
+                }
+                animate={() => animate(can.id)}
               />
-            ))}
-          </div>
-        ) : (
-          <div className="w-full h-full p-8 relative">
-            {cans.map((can) => (
-              <CampbellSoupCan
-                key={can.id}
-                id={can.id}
-                delay={can.delay}
-                animationType={can.animationType}
-                backgroundColor={can.backgroundColor}
-                textColor={can.textColor}
-                patternType={can.patternType}
-                canSize={can.canSize}
-                label={can.label}
-                isStacked={can.isStacked}
-                stackOrder={can.stackOrder}
-                onDragEnd={handleDragEnd}
-                onClick={handleCanClick}
-                onDoubleClick={handleCanDoubleClick}
-                position={can.position}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* 도움말 모달 (실제 구현 시 토글 기능 추가) */}
-      <div className="fixed bottom-4 right-4">
-        <button
-          className="bg-gray-800 text-white w-8 h-8 rounded-full flex items-center justify-center shadow-lg hover:bg-gray-700 transition"
-          onClick={() =>
-            alert(
-              "캔 클릭: 선택/해제\n캔 더블클릭: 스타일 변경\n캔 드래그: 위치 이동\n가까운 캔들은 자동으로 스택됩니다."
             )
-          }
-        >
-          ?
-        </button>
+          )}
+        {empty && <p>리셋을 누르면 캔이 다시 생겨요.</p>}
       </div>
-    </div>
+    </>
   );
 }

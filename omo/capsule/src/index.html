@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#1840d1" />
+    <meta
+      name="description"
+      content="노란 손잡이를 돌려 캡슐을 뽑아 보세요. OMO의 3D 장난감 30개가 기다려요."
+    />
+    <link rel="icon" href="data:," />
+    <title>OMO · 캡슐 뽑기</title>
+    <link rel="stylesheet" href="skin.css" />
+  </head>
+  <body data-state="loading">
+    <svg style="width: 0; height: 0; position: absolute" aria-hidden="true">
+      <symbol viewBox="0 0 24 24" id="book">
+        <rect x="3" y="3" width="7.1" height="7.1" rx="2.1" />
+        <rect x="13.9" y="3" width="7.1" height="7.1" rx="2.1" />
+        <rect x="3" y="13.9" width="7.1" height="7.1" rx="2.1" />
+        <rect x="13.9" y="13.9" width="7.1" height="7.1" rx="2.1" />
+      </symbol>
+      <symbol id="heart" viewBox="0 0 24 24">
+        <path
+          d="M12 21S2 15.2 2 8.9C2 2.7 9 1.5 12 6.4 15 1.5 22 2.7 22 8.9 22 15.2 12 21 12 21Z"
+        />
+      </symbol>
+      <symbol viewBox="0 0 24 24" id="cross"><path d="M5 5l14 14M5 19 19 5" /></symbol>
+      <symbol viewBox="0 0 24 24" id="turn">
+        <path d="M20 10a8.6 8.6 0 1 0-.9 7.5M20.2 4v6.5h-6.5" />
+      </symbol>
+    </svg>
+    <main>
+      <nav>
+        <button id="catalog">
+          <svg><use href="#book" /></svg>장난감 도감 <b>30</b>
+        </button>
+        <a href="/board" class="notes">작업 노트</a>
+        <button id="saved" class="round" aria-label="찜한 장난감">
+          <svg><use href="#heart" /></svg>
+        </button>
+      </nav>
+      <section id="stage">
+        <header>
+          <div class="overline">OMO TOY CLUB</div>
+          <h1>뭐가 나올까?</h1>
+          <p>노란 손잡이를 돌려 장난감을 뽑아 봐요.</p>
+        </header>
+        <div id="viewport" aria-label="OMO 캡슐 뽑기 기계">
+          <div id="shadow"></div>
+          <noscript>뽑기를 하려면 자바스크립트를 켜 주세요.</noscript>
+          <div id="loading" role="status">장난감을 채우고 있어요</div>
+        </div>
+        <div id="controls">
+          <button id="spin" disabled>
+            <svg><use href="#turn" /></svg><span>한 번 돌리기</span>
+          </button>
+          <p id="counter" aria-live="polite"></p>
+        </div>
+      </section>
+    </main>
+    <dialog id="album">
+      <div class="albumtop">
+        <h2>장난감 도감</h2>
+        <button class="round close" aria-label="도감 닫기">
+          <svg><use href="#cross" /></svg>
+        </button>
+      </div>
+      <div class="tabs">
+        <button data-tab="all">전체</button><button data-tab="collected">뽑은 장난감</button
+        ><button data-tab="liked">찜한 장난감</button>
+      </div>
+      <div id="grid"></div>
+    </dialog>
+    <dialog id="result" aria-labelledby="name">
+      <div class="upper">
+        <span id="badge"></span
+        ><button class="round close" aria-label="장난감 닫기">
+          <svg><use href="#cross" /></svg>
+        </button>
+      </div>
+      <div id="display"></div>
+      <div class="hint">좌우로 돌려 보세요</div>
+      <h2 id="name"></h2>
+      <p id="desc"></p>
+      <div class="row">
+        <button id="like" class="round" aria-label="찜하기">
+          <svg><use href="#heart" /></svg>
+        </button>
+        <button id="play-button">갖고 놀기</button>
+        <button id="again">
+          <span>한 번 더 뽑기</span>
+        </button>
+      </div>
+    </dialog>
+    <dialog id="play" aria-labelledby="toy-title" aria-describedby="clue">
+      <div class="upper">
+        <button id="restart" class="round" aria-label="처음부터 다시 놀기">
+          <svg><use href="#turn" /></svg>
+        </button>
+        <h2 id="toy-title"></h2>
+        <button class="round close" aria-label="놀이 끝내기">
+          <svg><use href="#cross" /></svg>
+        </button>
+      </div>
+      <div id="world"></div>
+      <p id="clue" role="status"></p>
+      <div id="actions"></div>
+    </dialog>
+    <script src="app.js"></script>
+  </body>
+</html>
