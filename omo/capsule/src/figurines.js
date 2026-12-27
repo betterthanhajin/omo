@@ -234,7 +234,7 @@ function popcorn(g) {
   }
 }
 
-function cat(g) {
+function catHead(g) {
   const enamel = "#ee983a";
   ell(g, enamel, 0, 0.3, -0.05, 0.56, 0.44, 0.383);
   for (const sign of [-1, 1]) {
@@ -291,6 +291,10 @@ function cat(g) {
     [0.034, 0.191, 0.417],
     [0.07, 0.21, 0.408],
   ]);
+}
+
+function cat(g) {
+  catHead(g);
   // A puffy quilt, molded from gently overlapping soft checks.
   const checks = [
     [ivory, sky, blue, sky, ivory],
@@ -383,7 +387,8 @@ const models = [popcorn, cat, register];
 
 export function figurine(index) {
   const model = new THREE.Group();
-  (models[index] ?? popcorn)(model);
+  const build = index === "sleeping-cat-head" ? catHead : models[index] ?? popcorn;
+  build(model);
   const bounds = new THREE.Box3().setFromObject(model);
   const size = bounds.getSize(new THREE.Vector3());
   const scale = 2 / Math.max(size.x, size.y, size.z);

@@ -22,6 +22,7 @@ export function createStage(ui) {
     return m;
   }
   return {
+    hint() {},
     ...ui,
     root,
     group: (x, y, z) => group(root, x, y, z),
