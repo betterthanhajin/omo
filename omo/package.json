@@ -9,6 +9,7 @@
     "lint": "next lint",
     "test": "playwright test",
     "post": "node scripts/new-post.mjs",
+    "editor:admin": "node scripts/editor-admin.mjs",
     "guestbook:admin": "node scripts/guestbook-admin.mjs"
   },
   "dependencies": {

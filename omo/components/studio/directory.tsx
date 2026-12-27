@@ -78,6 +78,9 @@ export function Directory({ posts }: { posts: PostSummary[] }) {
       </div>
       <footer className={s.footer}>
         <span>HAJIN LEE / OMO</span>
+        <Link href="/write" prefetch={false}>
+          글 관리
+        </Link>
         <Link href="/intro">인트로</Link>
         <button aria-label="맨 위로" onClick={() => window.scrollTo(0, 0)}>
           <ArrowUp size={20} />

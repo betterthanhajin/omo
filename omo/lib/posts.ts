@@ -1,9 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import MarkdownIt from "markdown-it";
+import { renderBody } from "./markdown";
 import { parse } from "yaml";
-
-const markdown = new MarkdownIt({ html: false });
 
 export type PostSummary = {
   index: string;
@@ -14,9 +12,9 @@ export type PostSummary = {
   text: string;
 };
 
-type Post = PostSummary & { html: string };
+export type Post = PostSummary & { html: string; body: string };
 
-function readTags(value: unknown): string[] {
+export function readTags(value: unknown): string[] {
   if (value === undefined) return [];
   if (!Array.isArray(value)) throw new Error("tags must be a list");
   const tags = new Map<string, string>();
@@ -64,29 +62,14 @@ function parsePost(index: string, source: string): Post | null {
   const body = lines.slice(end + 1).join("\n");
   if (!body.trim()) throw new Error("post body is empty");
 
-  // Derive both the search text and HTML from the same Markdown tokens.
-  const tokens = markdown.parse(body, {});
-  const text = tokens
-    .map((token) =>
-      token.children
-        ? token.children
-            .map((child) =>
-              child.type.endsWith("break") ? " " : child.content
-            )
-            .join("")
-        : token.content
-    )
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
   return {
     index,
     title: title.trim(),
     author: author?.trim(),
     date,
     tags: readTags(tags),
-    text,
-    html: markdown.renderer.render(tokens, markdown.options, {}),
+    body,
+    ...renderBody(body),
   };
 }
 

@@ -14,6 +14,7 @@ export default defineConfig({
     // Never publish test notes to a developer's guestbook.
     env: {
       OMO_GUESTBOOK_FILE: guestbookFile,
+      OMO_EDITOR_FILE: guestbookFile + ".articles",
       VERCEL: "0",
     },
     reuseExistingServer: false,

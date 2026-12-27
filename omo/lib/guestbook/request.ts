@@ -3,6 +3,14 @@ import { GuestbookError, parseChange } from "./model";
 export const headers = { "Cache-Control": "private, no-store" };
 
 export async function body(request: NextRequest, strict = false) {
+  const value = await jsonBody(request, strict, 4096);
+  return parseChange(request.method, value);
+}
+export async function jsonBody(
+  request: NextRequest,
+  strict: boolean,
+  limit: number
+): Promise<unknown> {
   const origin = request.headers.get("origin");
   if (strict) {
     const protocol =
@@ -26,7 +34,7 @@ export async function body(request: NextRequest, strict = false) {
     throw new GuestbookError(415);
   const stream = request.body?.getReader();
   if (!stream) throw new GuestbookError(400);
-  const bytes = new Uint8Array(4096);
+  const bytes = new Uint8Array(limit);
   let offset = 0;
   while (true) {
     const { done, value } = await stream.read();
@@ -39,10 +47,7 @@ export async function body(request: NextRequest, strict = false) {
     offset += value.length;
   }
   try {
-    return parseChange(
-      request.method,
-      JSON.parse(new TextDecoder().decode(bytes.subarray(0, offset)))
-    );
+    return JSON.parse(new TextDecoder().decode(bytes.subarray(0, offset)));
   } catch {
     throw new GuestbookError(400);
   }
