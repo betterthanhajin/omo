@@ -3,6 +3,7 @@ import { Dispenser } from "./logic.js";
 import { gallery } from "./gallery.js";
 import { studio, star, plastic, group, pi, tau } from "./studio.js";
 import { machine } from "./machine.js";
+import { clawGame } from "./claw/game.js";
 import { trayArrival } from "./chute.js";
 const $ = (s) => document.querySelector(s);
 const dispenser = new Dispenser(read("round", null));
@@ -89,8 +90,49 @@ function clearRender() {
   renderer.autoClear = true;
   renderer.render(scene, camera);
 }
+let claw,
+  playingClaw = false;
+
+function chooseMachine(active) {
+  if (rolling || ui.busy() || drag || document.body.dataset.state === "grabbing") return;
+  cancelAnimationFrame(frame);
+  playingClaw = active;
+  $("#stage").classList.toggle("playing-claw", active);
+  for (const id of ["capsule-copy", "spin", "counter"]) $("#" + id).hidden = active;
+  for (const id of ["aim-hint", "claw-pad", "grab", "claw-score"]) $("#" + id).hidden = !active;
+  $("#to-claw").setAttribute("aria-pressed", String(active));
+  $("#to-capsule").setAttribute("aria-pressed", String(!active));
+  viewport.setAttribute("aria-label", active ? "OMO 인형뽑기 기계" : "OMO 캡슐 뽑기 기계");
+  const hash = active ? "#claw" : "";
+  if (location.hash !== hash && location.protocol !== "file:") {
+    history.replaceState(null, "", location.pathname + location.search + hash);
+  }
+  if (active)
+    claw ??= clawGame({
+      renderer,
+      light,
+      stars,
+      read,
+      store,
+      reduced,
+      lock(busy) {
+        state(busy ? "grabbing" : "ready");
+      },
+    });
+  home();
+}
 function home() {
   if (ui.busy() || rolling) return;
+  canvas.tabIndex = playingClaw ? -1 : 0;
+  if (playingClaw) {
+    canvas.setAttribute("role", "presentation");
+    canvas.removeAttribute("aria-label");
+    claw.resize();
+    return;
+  }
+  $("#machine-title").textContent = "뭐가 나올까?";
+  canvas.setAttribute("role", "button");
+  canvas.setAttribute("aria-label", "손잡이를 돌리거나 옆으로 밀어 기계를 둘러보세요");
   front();
   stars.scale.x = Math.min(1, camera.aspect / 0.94);
   cabinet.g.rotation.set(0, -0.103, 0);
@@ -102,14 +144,14 @@ function home() {
   cabinet.step(1 / 90);
   clearRender();
 }
-const controls = ["#spin", "#saved", "#catalog"];
+const controls = ["#spin", "#saved", "#catalog", "#to-capsule", "#to-claw", "#grab"];
 function state(name) {
   document.body.dataset.state = name;
   controls.forEach((s) => ($(s).disabled = name !== "ready"));
   $("#spin span").textContent = name === "rolling" ? "두근두근…" : "한 번 돌리기";
 }
 function spin() {
-  if (rolling || ui.busy()) return;
+  if (playingClaw || rolling || ui.busy()) return;
   const i = dispenser.start();
   if (i === null) return;
   rolling = true;
@@ -218,7 +260,7 @@ function point(e) {
   };
 }
 function drawDrag() {
-  if (ui.busy() || rolling) return;
+  if (playingClaw || ui.busy() || rolling) return;
   const { g } = cabinet;
   // Keep the camera framing stable when a corner swings towards the viewer.
   const margin = Math.min(
@@ -236,7 +278,7 @@ function drawDrag() {
   clearRender();
 }
 canvas.onpointerdown = (e) => {
-  if (!e.isPrimary || rolling || ui.busy()) return;
+  if (playingClaw || !e.isPrimary || rolling || ui.busy()) return;
   cancelAnimationFrame(frame);
   canvas.setPointerCapture(e.pointerId);
   const p = point(e);
@@ -250,7 +292,7 @@ canvas.onpointerdown = (e) => {
   };
 };
 canvas.onpointermove = (e) => {
-  if (rolling || ui.busy()) return;
+  if (playingClaw || rolling || ui.busy()) return;
   if (!drag) {
     if (e.pointerType === "mouse") canvas.style.cursor = point(e).over ? "pointer" : "grab";
     return;
@@ -273,7 +315,7 @@ function release(e) {
   if (!drag || drag.id !== e.pointerId) return;
   const turn = drag.turn;
   drag = null;
-  if (rolling || ui.busy()) return;
+  if (playingClaw || rolling || ui.busy()) return;
   if (turn && e.type === "pointerup") {
     spin();
     return;
@@ -286,7 +328,7 @@ function release(e) {
     angle = Math.atan2(Math.sin(y), Math.cos(y)),
     pitch = cabinet.g.rotation.x;
   const center = (now) => {
-    if (rolling || ui.busy() || drag) return;
+    if (playingClaw || ui.busy() || rolling || drag) return;
     const t = reduced.matches ? 1 : smooth((now - start) / 1000, 0.72, 1.33);
     cabinet.g.rotation.y = -0.103 + angle * (1 - t);
     cabinet.g.rotation.x = pitch * (1 - t);
@@ -298,11 +340,8 @@ function release(e) {
 }
 for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
   canvas.addEventListener(name, release);
-canvas.tabIndex = 0;
-canvas.setAttribute("role", "button");
-canvas.setAttribute("aria-label", "손잡이를 돌리거나 옆으로 밀어 기계를 둘러보세요");
 canvas.onkeydown = (e) => {
-  if (ui.busy() || rolling) return;
+  if (playingClaw || ui.busy() || rolling) return;
   if (["Enter", " "].includes(e.key)) {
     e.preventDefault();
     spin();
@@ -321,6 +360,8 @@ canvas.addEventListener("webglcontextrestored", () => {
   else home();
 });
 $("#spin").onclick = spin;
-home();
+$("#to-claw").onclick = () => chooseMachine(true);
+$("#to-capsule").onclick = () => chooseMachine(false);
+chooseMachine(location.hash === "#claw");
 state("ready");
 $("#loading").hidden = true;

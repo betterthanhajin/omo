@@ -48,7 +48,6 @@ main:after {
 nav,
 #stage,
 #controls,
-.overline,
 .row,
 .upper,
 .albumtop,
@@ -146,7 +145,7 @@ h1 {
     0 7px 10px #0d43bd;
 }
 header p,
-#counter {
+:is(#counter, #claw-score) {
   font-size: 14px;
   letter-spacing: -0.025em;
   font-weight: 600;
@@ -154,23 +153,55 @@ header p,
 header p {
   margin-top: 9px;
 }
-.overline {
-  font:
-    900 12px/1.2 ui-rounded,
-    system-ui,
-    sans-serif;
-  color: #ffeb79;
-  letter-spacing: 0.19em;
-  justify-content: center;
-  gap: 9px;
+#machines {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  background: #1238ae;
+  border: 1px solid #b2dfff6b;
+  box-shadow: inset 0 2px 5px #0b24816b;
+  border-radius: 30px;
+  margin-bottom: clamp(6px, 1.1svh, 15px);
 }
-.overline:before,
-.overline:after {
-  content: "";
-  height: 2px;
-  background: currentColor;
-  border-radius: 4px;
-  width: 14px;
+#machines button {
+  min-height: 38px;
+  font-size: 17px;
+  box-shadow: 0 2px 0 #98b6ee;
+  gap: 6px;
+}
+#machines [aria-pressed="false"] {
+  color: white;
+  background: transparent;
+  box-shadow: none;
+}
+#machines svg {
+  width: 19px;
+  height: 19px;
+}
+#claw-pad {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+#claw-pad:active {
+  cursor: grabbing;
+}
+#claw-pad:focus-visible {
+  outline: 2px dashed #fff9;
+  outline-offset: -3px;
+}
+.playing-claw #machine-title {
+  font-size: clamp(33px, min(6.5svh, 11vw), 69px);
+}
+#aim-hint {
+  min-height: 1.4em;
+  line-height: 1.4;
+  text-wrap: balance;
+  word-break: keep-all;
+  padding: 0 10px;
 }
 #viewport {
   position: relative;
@@ -211,6 +242,7 @@ canvas:active {
   gap: 21px;
 }
 #spin,
+#grab,
 #again {
   background: linear-gradient(#ffe967, #ffce19 80%, #ffbf0b);
   min-height: clamp(49px, 7.3svh, 68px);
@@ -230,19 +262,20 @@ canvas:active {
   width: 1.03em;
   height: 1.03em;
 }
-#spin:active,
-body[data-state="rolling"] #spin {
+:is(#spin, #grab):active,
+body[data-state="rolling"] #spin,
+body[data-state="grabbing"] #grab {
   box-shadow:
     inset 0 3px #ffef8e,
     0 2px #f49515,
     0 4px #0e35ae;
   transform: translateY(4px);
 }
-#counter {
+:is(#counter, #claw-score) {
   font-size: 14px;
   min-height: 18px;
 }
-#counter b {
+:is(#counter, #claw-score) b {
   font-variant-numeric: tabular-nums;
   color: #ffeb79;
   font-weight: 800;
@@ -285,13 +318,17 @@ body[data-state="rolling"] #spin {
   header p {
     font-size: 19px;
   }
-  .overline {
-    font-size: 16px;
+  #machines button {
+    min-height: 43px;
+    font-size: 19px;
   }
-  #spin {
+  .playing-claw #machine-title {
+    font-size: clamp(42px, 5.2vw, 73px);
+  }
+  :is(#spin, #grab) {
     width: 288px;
   }
-  #counter {
+  :is(#counter, #claw-score) {
     font-size: 16px;
   }
 }
@@ -300,14 +337,15 @@ body[data-state="rolling"] #spin {
     gap: 7px;
     padding: 12px 0 24px;
   }
-  #viewport {
-    height: 52svh;
-  }
   nav {
     padding-top: 11px;
   }
-  .overline {
-    display: none;
+  #machines {
+    margin-bottom: 1px;
+  }
+  #machines button {
+    min-height: 36px;
+    font-size: 16px;
   }
   h1 {
     font-size: 39px;
@@ -318,7 +356,7 @@ body[data-state="rolling"] #spin {
   #controls {
     gap: 17px;
   }
-  #counter {
+  :is(#counter, #claw-score) {
     font-size: 13px;
   }
 }
@@ -676,4 +714,33 @@ body:has(#play[open]) :is(#album, #result) {
   flex-shrink: 1;
   font-size: clamp(15px, 4.25vw, 18px);
   padding-inline: clamp(7px, 2.3vw, 13px);
+}
+
+@media (max-width: 899px) {
+  main {
+    height: 100svh;
+    min-height: 544px;
+  }
+  #stage {
+    min-height: 0;
+    padding-bottom: max(env(safe-area-inset-bottom), 22px);
+  }
+  #stage header,
+  #controls,
+  nav {
+    flex: none;
+  }
+  #viewport {
+    height: min(107vw, 55svh, 646px);
+    min-height: 220px;
+  }
+}
+@media (max-width: 899px) and (max-height: 620px) {
+  #stage {
+    padding-top: 9px;
+    padding-bottom: 12px;
+  }
+  header p {
+    margin-top: 6px;
+  }
 }
