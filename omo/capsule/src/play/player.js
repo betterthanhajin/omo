@@ -1,5 +1,6 @@
 import * as T from "three";
 import { createStage, scenes } from "./stage.js";
+import { gesture } from "./gesture.js";
 import { toys } from "../data.js";
 
 export function player(renderer, light, restore) {
@@ -13,7 +14,17 @@ export function player(renderer, light, restore) {
   camera.position.z = 12;
   light(scene);
 
-  let ctx, game, job, last, index, pointer, elapsed;
+  // Keep the shadow footprint short even when a piece floats above the board.
+  const key = scene.children.find((light) => light.isDirectionalLight);
+  key.position.set(-2, 3, 16);
+  key.castShadow = true;
+  key.shadow.mapSize.set(512, 512);
+  key.shadow.intensity = 0.42;
+  key.shadow.normalBias = 0.027;
+  key.shadow.bias = -0.00035;
+  Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 8, far: 25 });
+  key.shadow.camera.updateProjectionMatrix();
+  let ctx, game, job, last, index, pointer, elapsed, guide;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   function fit() {
     if (!dialog.open) return;
@@ -25,11 +36,12 @@ export function player(renderer, light, restore) {
     if (!dialog.open) return;
     job = requestAnimationFrame(frame);
     const delta = (now - last) / 1000;
-    if (delta < (reduceMotion.matches ? 0.049 : 0.031)) return;
+    if (pointer === null && delta < (reduceMotion.matches ? 0.049 : 0.031)) return;
     last = now;
     // Skip time spent in a background tab instead of simulating every missed frame.
     const dt = Math.min(delta, 0.08);
     game.tick?.(dt, (elapsed += dt));
+    guide?.tick(elapsed);
     renderer.render(scene, camera);
   }
   function stop() {
@@ -40,13 +52,18 @@ export function player(renderer, light, restore) {
       scene.remove(ctx.root);
       ctx.release();
     }
-    game = ctx = null;
+    game = ctx = guide = null;
+    renderer.shadowMap.enabled = false;
     bar.replaceChildren();
     message.textContent = "";
   }
   function start() {
     stop();
+    let cue;
     ctx = createStage({
+      hint(...coords) {
+        cue = coords;
+      },
       say(text) {
         if (message.textContent !== text) message.textContent = text;
       },
@@ -55,7 +72,13 @@ export function player(renderer, light, restore) {
           ...actions.map(([label, act]) => {
             const button = document.createElement("button");
             button.textContent = label;
-            button.onclick = () => act();
+            button.onclick = () => {
+              guide?.hide();
+              const focused = document.activeElement === button;
+              act();
+              if (focused && !button.isConnected)
+                bar.firstElementChild?.focus({ preventScroll: true });
+            };
             return button;
           }),
         );
@@ -63,6 +86,13 @@ export function player(renderer, light, restore) {
     });
     scene.add(ctx.root);
     game = scenes[index + 1](ctx);
+    renderer.shadowMap.enabled = true;
+    ctx.root.traverse((m) => {
+      if (!m.isMesh || m.material.transparent) return;
+      m.castShadow = true;
+      m.receiveShadow = true;
+    });
+    if (cue) guide = gesture(ctx, cue, reduceMotion.matches);
     fit();
     elapsed = 0;
     last = performance.now() - 50;
@@ -81,16 +111,22 @@ export function player(renderer, light, restore) {
   host.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0 || !game) return;
     host.setPointerCapture(e.pointerId);
+    guide?.hide();
     pointer = e.pointerId;
     game.down?.(point(e));
   };
   host.onpointermove = (e) => {
     if (e.pointerId === pointer) game.move?.(point(e));
   };
-  host.onpointerup = host.onpointercancel = (e) => {
+  host.onpointerup = (e) => {
     if (pointer !== e.pointerId) return;
     pointer = null;
     game.up?.(point(e));
+  };
+  host.onpointercancel = host.onlostpointercapture = (e) => {
+    if (pointer !== e.pointerId) return;
+    pointer = null;
+    game.cancel?.();
   };
   dialog.querySelector("#restart").onclick = start;
   dialog.querySelector(".close").onclick = () => dialog.close();

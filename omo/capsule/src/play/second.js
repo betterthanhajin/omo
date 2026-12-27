@@ -61,7 +61,6 @@ function sparkling(stars, t, x, y, power = 1) {
 
 function setMaterial(mesh, color) {
   if (mesh.userData.toyColor === color) return;
-  if (!mesh.userData.toyColor) mesh.material = mesh.material.clone();
   mesh.userData.toyColor = color;
   mesh.material.color.set(color);
 }
@@ -108,6 +107,7 @@ function mountain(ctx, x, y, z, size, color) {
 }
 
 function ironing(ctx) {
+  ctx.hint?.(-1.77, 0.94, 2.3, 0);
   background(ctx, "#cfe8ec");
   mountain(ctx, -0.99, -0.38, -0.86, 2.1, "#a8c6c8");
   mountain(ctx, 0.67, -0.29, -0.98, 2.64, "#b7d4d6");
@@ -115,8 +115,17 @@ function ironing(ctx) {
   const tuft = cloud(ctx, 0, 0.8, 0.16, 1.46);
   const fog = cloud(ctx, 0, 0.13, 0.28, 1.5, sky);
   fog.visible = false;
-  const iron = ctx.toy(16, -1.77, 0.94, 0.72, 1.04);
-  iron.rotation.z = 0.11;
+  const iron = ctx.group(-1.77, 0.94, 1.04);
+  iron.add(ctx.sphere(0, -0.11, 0, 0.64, 0.108, 0.28, cream));
+  iron.add(ctx.sphere(0.06, 0.02, 0.02, 0.54, 0.175, 0.245, coral));
+  const handle = ctx.box(0.11, 0.22, 0.018, 0.57, 0.13, 0.15, coral, 0.057);
+  iron.add(handle);
+  for (const x of both)
+    iron.add(ctx.box(0.14 + x * 0.235, 0.147, 0.021, 0.096, 0.2, 0.15, coral, 0.047));
+  iron.add(ctx.sphere(0.32, 0.005, 0.244, 0.05, 0.039, 0.027, gold));
+  const steam = many(6, (i) =>
+    ctx.sphere(0, 0, 0.79, 0.068 + i * 0.01, 0.07 + i * 0.01, 0.046, cream),
+  );
   const pot = ctx.box(1.67, -1.95, 0.4, 0.95, 0.72, 0.37, coral, 0.14);
   ctx.box(1.67, -1.66, 0.44, 1.04, 0.16, 0.39, rose, 0.07);
   const plant = ctx.group(1.67, -1.59, 0.44);
@@ -135,7 +144,10 @@ function ironing(ctx) {
     drag = null,
     passes = 0,
     fogX = 0,
-    wet = 0;
+    wet = 0,
+    pressure = 0,
+    motion = 0,
+    bloomAge = 0;
   function show() {
     controls(
       ctx,
@@ -154,7 +166,10 @@ function ironing(ctx) {
               fogX = 1.67;
               wet = 1.12;
               advance();
-            } else advance();
+            } else {
+              if (state === 1) fogX = -0.89;
+              advance();
+            }
           },
         ],
       ],
@@ -170,6 +185,9 @@ function ironing(ctx) {
     passes = 0;
     fogX = 0;
     wet = 0;
+    pressure = 0;
+    motion = 0;
+    bloomAge = 0;
     iron.position.x = -1.77;
     iron.position.y = 0.94;
     show();
@@ -181,7 +199,7 @@ function ironing(ctx) {
         state < 3 &&
         (state === 0
           ? at(p, iron.position.x, iron.position.y, 1.08) || at(p, 0, 0.8, 1.15)
-          : at(p, fogX, 0.58, 1.23))
+          : at(p, fog.position.x, fog.position.y, state === 1 ? 1.67 : 0.91))
       )
         drag = p;
     },
@@ -190,13 +208,20 @@ function ironing(ctx) {
       if (state === 0) {
         iron.position.x = clamp(p.x, -2.2, 2.2);
         iron.position.y = clamp(p.y, 0.36, 1.36);
-        if (Math.abs(p.x) < 1.05) passes += Math.abs(p.x - drag.x);
+        const contact = Math.abs(p.x) < 1.09 && Math.abs(p.y - 0.8) < 0.59;
+        const duration = Math.max(0.016, (p.time ?? 0) - (drag.time ?? 0));
+        motion = clamp((p.x - drag.x) / duration, -4, 4);
+        pressure = contact ? clamp(0.24 + Math.abs(motion) * 0.18) : 0;
+        if (contact) passes += Math.abs(p.x - drag.x);
         if (passes > 0.96) {
           drag = null;
           advance();
           return;
         }
-      } else fogX = clamp(p.x, -1.85, 1.85);
+      } else {
+        motion = clamp((p.x - drag.x) * 3.1, -0.9, 0.9);
+        fogX = clamp(p.x, -1.85, 1.85);
+      }
       drag = p;
     },
     up() {
@@ -205,12 +230,27 @@ function ironing(ctx) {
       drag = null;
     },
     tick(dt, t) {
+      pressure = damp(pressure, 0, dt, 3.2);
+      iron.rotation.z = damp(iron.rotation.z, -motion * 0.055, dt, 11);
+      motion = damp(motion, 0, dt, 3.1);
       tuft.visible = state === 0;
+      tuft.scale.set(1.46 + pressure * 0.57, 1.46 - pressure * 0.64, 1.46);
+      steam.forEach((m, i) => {
+        const rise = (t * 1.77 + i * 0.14) % 1;
+        m.visible = state === 0 && pressure > 0.08;
+        m.position.set(
+          iron.position.x + 0.37 + i * 0.018 + rise * 0.34,
+          iron.position.y + 0.12 + rise * 0.42,
+          0.79,
+        );
+        m.scale.setScalar(pressure * (1 - rise) * 1.21);
+      });
       fog.visible = state > 0;
       fog.position.x = damp(fog.position.x, fogX, dt);
       fog.position.y = damp(fog.position.y, state < 2 ? 0.19 : 0.77, dt);
       fog.scale.x = damp(fog.scale.x, state === 1 ? 2.64 : 1.06, dt);
       fog.scale.y = damp(fog.scale.y, state === 1 ? 0.57 : 0.98, dt);
+      fog.rotation.z = damp(fog.rotation.z, -motion * 0.12, dt);
       if (!drag && state > 0) {
         iron.position.x = damp(iron.position.x, -1.91, dt);
         iron.position.y = damp(iron.position.y, 1.77, dt);
@@ -220,7 +260,9 @@ function ironing(ctx) {
         if (wet > 1.1) advance();
       }
       pot.scale.x = 1 + (state === 3 ? Math.sin(t * 4) * 0.033 : 0);
-      bloom.scale.setScalar(state === 3 ? 1 + 0.07 * Math.sin(t * 5) : 0.001);
+      if (state === 3) bloomAge = Math.min(1, bloomAge + dt * 2);
+      plant.scale.y = 0.84 + Math.min(wet, 1.1) * 0.19;
+      bloom.scale.setScalar(Math.max(0.001, bloomAge * (1 + 0.07 * Math.sin(t * 5))));
       rain.forEach((m, i) => {
         m.visible = state === 2;
         m.position.x = fog.position.x + ((i % 7) - 3) * 0.146;
@@ -232,119 +274,203 @@ function ironing(ctx) {
 }
 
 function spoonMoon(ctx) {
+  ctx.hint?.(-2.09, -0.74, 1.31, 1.68);
   background(ctx, "#8294c9");
   ctx.box(0, -2.09, -0.91, 5.43, 1.25, 0.18, "#9dace0", 0.19);
+  const moonX = -0.6,
+    moonY = 1.04,
+    cupX = 1.02,
+    cupY = -1.06;
   const skyStars = sparkles(ctx, 10, cream);
-  skyStars.forEach((m, i) => m.position.set(-2.44 + i * 0.53, 1.42 + (i % 3) * 0.48, -0.61));
-  const moon = ctx.sphere(-0.6, 1.02, -0.3, 0.87, 0.87, 0.258, "#ffdb7d");
-  const cuts = many(3, (i) =>
-    ctx.sphere(
-      0.14 - i * 0.31,
-      1.09 + 0.05 * i,
-      -0.01,
-      0.39 + i * 0.122,
-      0.51 + i * 0.11,
-      0.15,
-      "#8294c9",
-    ),
-  );
-  const cup = ctx.toy(17, 1.02, -1.26, 0.95, 0.27);
-  const spoon = ctx.group(-1.86, -0.65, 1.13);
-  spoon.add(ctx.sphere(0, 0, 0, 0.34, 0.22, 0.105, coral));
-  spoon.add(ctx.rod([0, 0, 0], [-0.76, -0.58, 0.02], 0.061, coral));
-  spoon.add(ctx.sphere(-0.76, -0.58, 0.02, 0.071, 0.071, 0.071, coral));
-  const scoop = ctx.sphere(0, 0.078, 0.12, 0.205, 0.205, 0.11, gold);
+  skyStars.forEach((m, i) => m.position.set(-2.44 + i * 0.53, 1.5 + (i % 3) * 0.42, -0.61));
+
+  const radius = 0.87;
+  const lunarMaterial = ctx.own(new T.MeshStandardMaterial({ color: "#ffdb7d", roughness: 0.34 }));
+  const phases = [null, [0.94, 0.62], [0.49, 0.97]].map((bite) => {
+    const silhouette = new T.Shape();
+    if (bite) {
+      const [distance, biteRadius] = bite;
+      const x = (radius * radius - biteRadius * biteRadius + distance * distance) / (2 * distance);
+      const y = Math.sqrt(radius * radius - x * x);
+      const cusp = Math.atan2(y, x);
+      const eaten = Math.atan2(y, x - distance);
+      silhouette.absarc(0, 0, radius, cusp, Math.PI * 2 - cusp, false);
+      silhouette.absarc(distance, 0, biteRadius, -eaten, eaten, true);
+    } else silhouette.absarc(0, 0, radius, 0, Math.PI * 2, false);
+    const geometry = ctx.own(
+      new T.ExtrudeGeometry(silhouette, {
+        depth: 0.17,
+        bevelEnabled: true,
+        bevelSize: 0.046,
+        bevelThickness: 0.05,
+        bevelSegments: 3,
+        curveSegments: 32,
+      }),
+    );
+    const shape = new T.Mesh(geometry, lunarMaterial);
+    shape.position.set(moonX, moonY, -0.16);
+    ctx.root.add(shape);
+    return shape;
+  });
+  const craters = [
+    [-0.46, 0.32, 0.13],
+    [-0.25, -0.31, 0.15],
+    [0.28, 0.18, 0.095],
+  ].map(([x, y, r]) => ctx.sphere(moonX + x, moonY + y, 0.056, r, r * 0.81, 0.017, "#e4b66d"));
+  const spoon = ctx.group(-1.74, -0.51, 1.03);
+  spoon.add(ctx.sphere(0, 0, 0, 0.36, 0.207, 0.099, coral));
+  spoon.add(ctx.sphere(0, 0.034, 0.084, 0.275, 0.132, 0.03, rose));
+  spoon.add(ctx.rod([-0.2, -0.044, 0], [-0.84, -0.235, -0.01], 0.056, coral));
+  spoon.add(ctx.sphere(-0.84, -0.235, -0.01, 0.064, 0.061, 0.063, coral));
+  spoon.rotation.z = 0.24;
+  spoon.position.z = 1.13;
+  const scoop = ctx.sphere(0, 0.116, 0.124, 0.193, 0.18, 0.125, gold);
   spoon.add(scoop);
-  const small = ctx.sphere(1.04, -0.44, 1.29, 0.198, 0.198, 0.125, gold);
+  const cupProfile = [
+    [0, -0.48],
+    [0.43, -0.48],
+    [0.53, -0.37],
+    [0.67, -0.08],
+    [0.72, 0.12],
+    [0.69, 0.16],
+    [0.62, 0.15],
+    [0.56, -0.06],
+    [0.43, -0.34],
+    [0, -0.39],
+  ];
+  const cup = new T.Mesh(
+    ctx.own(
+      new T.LatheGeometry(
+        cupProfile.map(([r, y]) => new T.Vector2(r, y)),
+        32,
+      ),
+    ),
+    ctx.own(new T.MeshStandardMaterial({ color: blue, roughness: 0.3 })),
+  );
+  cup.position.set(cupX, cupY - 0.33, 0.23);
+  cup.scale.z = 0.7;
+  ctx.root.add(cup);
+  const handle = new T.Mesh(ctx.own(new T.TorusGeometry(0.26, 0.057, 10, 24)), cup.material);
+  handle.position.set(cupX + 0.69, cupY - 0.36, 0.24);
+  ctx.root.add(handle);
+  ctx.sphere(cupX, cupY - 0.31, 0.22, 0.61, 0.042, 0.407, "#a86d51");
+  for (const x of [-0.37, -0.13, 0.13, 0.37])
+    ctx.sphere(
+      cupX + x,
+      cupY - 0.46,
+      0.24 + Math.sqrt(0.195 - x * x) * 0.83,
+      0.044,
+      0.05,
+      0.024,
+      cream,
+    );
+  const small = ctx.sphere(cupX, cupY + 0.11, 0.72, 0.195, 0.195, 0.126, gold);
+  const ripples = many(3, () => ctx.sphere(cupX, cupY - 0.28, 0.64, 0.36, 0.026, 0.048, "#dbab70"));
   const lamps = both.map((sign) => {
-    const g = ctx.group(sign * 2.06, -1.54, -0.18);
-    g.add(ctx.rod([0, -0.57, 0], [0, 0.57, 0], 0.043, navy));
-    g.add(ctx.rod([0, 0.57, 0], [sign * 0.255, 0.62, 0], 0.041, navy));
-    g.add(ctx.sphere(sign * 0.26, 0.568, 0, 0.143, 0.121, 0.106, cream));
-    return g;
+    const x = sign < 0 ? -1.59 : 2.09;
+    const y = sign < 0 ? -1.29 : -0.97;
+    ctx.rod([x, -2.13, -0.18], [x, y, -0.18], 0.042, navy);
+    const head = ctx.group(x, y, -0.18);
+    head.add(ctx.rod([0, 0, 0], [sign * 0.25, 0.06, 0], 0.039, navy));
+    head.add(ctx.sphere(sign * 0.25, 0.015, 0, 0.147, 0.118, 0.106, cream));
+    return head;
   });
   const sparks = sparkles(ctx, 6, cream);
   let count = 0,
     loaded = false,
-    held = false;
+    drag = null,
+    splash = 0,
+    tilt = 0;
   function show() {
-    controls(
-      ctx,
+    const label = count === 3 ? "다시 하기" : loaded ? "찻잔에 넣기" : "달 한 입 뜨기";
+    const note =
       count === 3
         ? "가로등이 찻잔 쪽으로 고개를 돌렸어요."
         : loaded
-          ? "숟가락에 달이 담겼어요. 찻잔으로 옮겨 주세요."
-          : "숟가락으로 보름달을 떠서 찻잔에 넣어 보세요.",
+          ? "달 한 입을 떴어요. 숟가락을 찻잔으로 옮겨 주세요."
+          : "숟가락을 잡고 보름달을 떠 보세요.";
+    controls(ctx, note, [
       [
-        [
-          count === 3 ? "다시 하기" : loaded ? "찻잔에 넣기" : "달 한 입 뜨기",
-          () => {
-            if (count === 3) {
-              count = 0;
-              loaded = false;
-            } else if (loaded) {
-              count++;
-              loaded = false;
-            } else loaded = true;
+        label,
+        () => {
+          if (count === 3) {
+            count = 0;
+            splash = 0;
             show();
-          },
-        ],
+          } else if (loaded) drop();
+          else {
+            spoon.position.set(moonX, moonY - 0.3, 1.13);
+            load();
+          }
+        },
       ],
-    );
+    ]);
+  }
+  function load() {
+    loaded = true;
+    show();
+  }
+  function drop() {
+    loaded = false;
+    count++;
+    splash = 1;
+    show();
   }
   show();
   return {
     down(p) {
-      if (
-        count < 3 &&
-        (at(p, spoon.position.x, spoon.position.y, 0.85) ||
-          at(p, -0.6, 1.02, 0.94) ||
-          (loaded && p.y < -0.33))
-      )
-        held = true;
+      if (count === 3) return;
+      const { x, y } = spoon.position;
+      if (at(p, x, y, 0.49) || at(p, x - 0.5, y - 0.22, 0.54))
+        drag = { x: x - p.x, y: y - p.y, last: p };
     },
     move(p) {
-      if (!held) return;
-      spoon.position.set(clamp(p.x, -1.94, 2.43), clamp(p.y, -1.43, 2.23), 1.13);
-      if (!loaded && at(p, -0.6, 1.02, 0.88)) {
-        loaded = true;
-        show();
-      }
+      if (!drag) return;
+      const x = clamp(p.x + drag.x, -1.92, 2.34);
+      const y = clamp(p.y + drag.y, -1.49, 2.19);
+      spoon.position.set(x, y, 1.13);
+      tilt = clamp((p.x - drag.last.x) * 1.1, -0.52, 0.52);
+      drag.last = p;
+      if (!loaded && at({ x, y }, moonX - 0.1, moonY - 0.18, 0.77)) load();
     },
-    up(p) {
-      if (!held) return;
-      if (!loaded && at(p, -0.6, 1.02, 0.88)) {
-        loaded = true;
-        show();
-      } else if (loaded && at(p, 1.04, -1.08, 1.03)) {
-        count++;
-        loaded = false;
-        show();
-      }
-      held = false;
+    up() {
+      if (!drag) return;
+      const { x, y } = spoon.position;
+      if (loaded && at({ x, y }, cupX, cupY + 0.1, 0.72)) drop();
+      drag = null;
     },
     tick(dt, t) {
-      moon.visible = count < 3;
-      cuts.forEach((m, i) => {
-        m.visible = count < 3 && i === count - 1;
+      const phase = count + Number(loaded);
+      phases.forEach((m, i) => {
+        m.visible = phase === i;
+      });
+      craters.forEach((m, i) => {
+        m.visible = phase === 0 || (phase === 1 && i < 2) || (phase === 2 && i === 0);
       });
       scoop.visible = loaded;
       small.visible = count > 0;
-      small.scale.setScalar(0.72 + count * 0.2);
-      small.position.y = -0.43 + 0.11 * Math.sin(t * 2.8);
-      cup.rotation.y = Math.sin(t * 1.2) * 0.09;
+      small.scale.setScalar(0.72 + count * 0.19);
+      small.position.y = cupY + 0.17 + 0.09 * Math.sin(t * 2.8) + splash * 0.3;
       skyStars.forEach((m, i) => {
         m.visible = true;
-        m.scale.setScalar(0.59 + 0.27 * Math.sin(t * 2 + i));
+        m.scale.setScalar(0.53 + 0.24 * Math.sin(t * 2 + i));
       });
       lamps.forEach((m, i) => {
-        m.rotation.z = damp(m.rotation.z, count === 3 ? (i ? 0.38 : -0.38) : 0, dt);
+        m.rotation.y = damp(m.rotation.y, count === 3 ? (i ? -2.72 : 2.72) : 0, dt, 4);
       });
-      if (!held) {
-        spoon.position.x = damp(spoon.position.x, loaded ? -0.55 : -1.73, dt, 8);
-        spoon.position.y = damp(spoon.position.y, loaded ? 0.44 : -0.51, dt, 8);
+      tilt = damp(tilt, 0, dt, 4.5);
+      spoon.rotation.z = damp(spoon.rotation.z, 0.24 + tilt + (splash > 0.65 ? -0.46 : 0), dt, 14);
+      if (!drag && !loaded && splash < 0.45) {
+        spoon.position.x = damp(spoon.position.x, -1.74, dt, 7);
+        spoon.position.y = damp(spoon.position.y, -0.51, dt, 7);
       }
-      sparkling(sparks, t, 1.05, -0.38, count === 3 ? 0.94 : 0);
+      splash = Math.max(0, splash - dt * 1.65);
+      ripples.forEach((m, i) => {
+        m.visible = splash > i * 0.15;
+        m.scale.x = 0.36 + 0.77 * (1 - splash) + i * 0.12;
+        m.position.y = cupY - 0.25 - i * 0.028;
+      });
+      sparkling(sparks, t, cupX, -0.42, count === 3 ? 0.85 : splash * 0.62);
     },
   };
 }
@@ -369,32 +495,76 @@ function shell(ctx, x, y, z) {
 }
 
 function waveZipper(ctx) {
+  ctx.hint?.(0, 1.53, 0, -2.12);
   background(ctx, "#f6d9a5");
-  const water = ctx.group(0, 0, -0.47);
-  water.add(ctx.box(0, 0.66, 0, 3.8, 2.92, 0.23, blue, 0.22));
-  for (let i = 0; i < 7; i++)
-    water.add(ctx.sphere((i - 3) * 0.49, 1.97, 0.0, 0.42, 0.286, 0.13, i % 2 ? sky : white));
-  const lanes = both.map((sign) => {
-    const strip = ctx.group(sign * 0.11, 0.05, 0.12);
-    strip.add(ctx.box(0, 0, 0, 0.17, 3.81, 0.13, coral, 0.053));
-    for (let i = 0; i < 16; i++) {
-      strip.add(ctx.box(-sign * 0.073, 1.72 - i * 0.222, 0.048, 0.17, 0.137, 0.094, cream, 0.032));
-    }
-    return strip;
+  const dunes = [
+    ctx.sphere(0, -1.89, -0.76, 2.67, 0.33, 0.08, "#e7bc8a"),
+    ctx.sphere(-1.59, 0.93, -0.82, 1.04, 0.21, 0.065, "#f9e3bb"),
+    ctx.sphere(1.72, 0.66, -0.82, 0.98, 0.17, 0.065, "#f9e3bb"),
+  ];
+  dunes.forEach((dune) => {
+    dune.material.roughness = 0.91;
+  });
+  for (const [x, y] of [
+    [-1.97, -0.74],
+    [-1.5, 0.51],
+    [1.56, -0.57],
+    [1.89, 0.79],
+    [-0.69, -1.95],
+    [1.69, -1.76],
+  ]) {
+    ctx.sphere(x, y, -0.47, 0.094, 0.059, 0.043, cream);
+    ctx.sphere(x + 0.14, y + 0.087, -0.48, 0.038, 0.025, 0.03, "#d6ae81");
+  }
+  shell(ctx, -1.73, -1.58, -0.33).rotation.z = -0.31;
+  shell(ctx, 1.73, 1.27, -0.34).rotation.z = 0.31;
+  const top = 1.87,
+    track = 3.46;
+  const water = many(15, (i) =>
+    ctx.sphere(0, top - i * 0.232, -0.11, 1.19, 0.215, 0.17, i % 3 ? blue : sky),
+  );
+  const foam = many(8, (i) => ctx.sphere(0, 0, 0.07, 0.24, 0.1, 0.064, i % 2 ? sky : white));
+  const tape = both.map((sign) => {
+    const lane = ctx.group(0, 0, 0.22);
+    lane.add(ctx.box(0, 0.15, 0, 0.177, 3.47, 0.11, coral, 0.05));
+    return {
+      lane,
+      sign,
+      teeth: many(17, (i) =>
+        ctx.box(sign * 0.082, top - i * 0.214, 0.381, 0.18, 0.142, 0.1, cream, 0.033),
+      ),
+    };
   });
   const pull = ctx.group(0, 1.87, 0.86);
   pull.add(ctx.box(0, 0, 0, 0.56, 0.334, 0.196, gold, 0.104));
   pull.add(ctx.box(0, -0.31, 0, 0.361, 0.44, 0.17, gold, 0.09));
   pull.add(ctx.box(0, -0.315, 0.102, 0.155, 0.159, 0.055, "#ae7637", 0.037));
   const shells = [shell(ctx, -0.69, -0.55, 0.24), shell(ctx, 0.72, -1.15, 0.35)];
-  const oceanFriend = ctx.toy(18, 0, 0, 1.17, 0.57);
+  const oceanFriend = ctx.group(0, 0, 0.55);
+  oceanFriend.add(ctx.sphere(0, 0.12, 0, 0.47, 0.41, 0.2, rose));
+  const legs = many(5, (i) => {
+    const x = (i - 2) * 0.145;
+    const leg = ctx.sphere(x, -0.13, 0.02, 0.096, 0.3, 0.103, rose);
+    oceanFriend.add(leg);
+    return leg;
+  });
+  for (const sign of both) {
+    oceanFriend.add(ctx.sphere(sign * 0.16, 0.21, 0.183, 0.084, 0.084, 0.043, white));
+    oceanFriend.add(ctx.sphere(sign * 0.16, 0.21, 0.219, 0.043, 0.052, 0.024, navy));
+    oceanFriend.add(ctx.sphere(sign * 0.28, 0.04, 0.184, 0.066, 0.034, 0.031, coral));
+  }
+  oceanFriend.add(ctx.sphere(0, 0.034, 0.202, 0.107, 0.062, 0.024, navy));
+  const gripTentacle = ctx.sphere(0, 0, 0.8, 0.11, 0.5, 0.11, rose);
   const sparks = sparkles(ctx, 7, sky);
   let openness = 0,
     held = false,
     opening = 0,
     stage = 0,
     resisted = false,
-    octopusOut = false;
+    octopusOut = false,
+    grabOffset = 0,
+    strain = 0,
+    released = false;
   function status() {
     controls(
       ctx,
@@ -416,6 +586,7 @@ function waveZipper(ctx) {
             } else {
               resisted = false;
               octopusOut = false;
+              released = true;
               openness = 0;
             }
             update();
@@ -435,11 +606,13 @@ function waveZipper(ctx) {
   status();
   return {
     down(p) {
-      held = at(p, pull.position.x, pull.position.y - 0.15, 0.9);
+      held = at(p, pull.position.x, pull.position.y - 0.15, 0.68);
+      if (held) grabOffset = pull.position.y - p.y;
     },
     move(p) {
       if (!held) return;
-      const next = clamp((1.87 - p.y) / 3.46);
+      const next = clamp((top - p.y - grabOffset) / track);
+      strain = resisted ? clamp((0.62 - next) * 2) : 0;
       if (octopusOut && next < 0.73 && !resisted) resisted = true;
       openness = resisted ? Math.max(0.62, next) : next;
       update();
@@ -449,23 +622,36 @@ function waveZipper(ctx) {
         resisted = false;
         octopusOut = false;
         openness = 0;
+        released = true;
         update();
       }
       held = false;
     },
     tick(dt, t) {
       opening = damp(opening, openness, dt, 14);
-      lanes.forEach((g, i) => {
-        const sign = i ? 1 : -1;
-        g.rotation.z = -sign * opening * 0.57;
-        g.position.x = sign * (0.105 + opening * 0.93);
-        g.position.y = 0.12 - opening * 0.155;
+      pull.position.y = top - opening * track;
+      pull.position.x = resisted ? (0.044 + strain * 0.12) * Math.sin(t * 16) : 0;
+      const separation = (y) => clamp(y - pull.position.y, 0, 3.4) * 0.34;
+      tape.forEach(({ lane, sign, teeth }) => {
+        lane.position.x = sign * 0.142;
+        lane.visible = opening < 0.1;
+        teeth.forEach((tooth, i) => {
+          const y = top - i * 0.214;
+          tooth.position.x = sign * (0.082 + separation(y));
+          tooth.rotation.z = y > pull.position.y ? -sign * opening * 0.4 : 0;
+        });
       });
-      pull.position.y = 1.87 - opening * 3.46;
-      pull.position.x = resisted ? 0.12 * Math.sin(t * 16) : 0;
-      water.scale.x = Math.max(0.02, opening);
-      water.scale.y = Math.max(0.02, opening * 0.91);
-      water.position.y = 0.91 - opening * 0.76;
+      water.forEach((m, i) => {
+        const width = separation(top - i * 0.232);
+        m.visible = width > 0.067;
+        m.scale.x = Math.max(0.01, width * (1 + 0.08 * Math.sin(t * 5 + i)));
+      });
+      foam.forEach((m, i) => {
+        const y = 1.71 - ((t * 0.79 + i * 0.38) % 3.15);
+        m.visible = y > pull.position.y + 0.16;
+        m.position.set(Math.sin(i * 3.7 + t * 2) * separation(y) * 0.72, y, 0.17);
+        m.scale.setScalar(0.49 + 0.29 * Math.sin(i + t * 3));
+      });
       shells.forEach((m, i) => {
         m.visible = opening > 0.18 + i * 0.14;
         m.rotation.z = Math.sin(t * 3 + i) * 0.15;
@@ -474,13 +660,33 @@ function waveZipper(ctx) {
       oceanFriend.visible = opening > 0.57;
       oceanFriend.position.y = 0.69 - (1 - opening) * 2.2 + Math.sin(t * 5) * 0.1;
       oceanFriend.position.x = Math.sin(t * 2.6) * 0.15 + (resisted ? 0.27 : 0);
-      oceanFriend.rotation.z = 0.1 * Math.sin(t * 2.6);
-      sparkling(sparks, t, 0.13, -0.58, opening > 0.85 ? 0.83 : 0);
+      oceanFriend.rotation.z = (resisted ? 0.28 : 0.11) * Math.sin(t * 3.8);
+      legs.forEach((m, i) => {
+        m.rotation.z = (i - 2) * 0.19 + Math.sin(t * 7 + i) * 0.28;
+      });
+      gripTentacle.visible = resisted;
+      const dx = pull.position.x - oceanFriend.position.x;
+      const dy = pull.position.y - oceanFriend.position.y;
+      gripTentacle.position.set(
+        oceanFriend.position.x + dx * 0.5,
+        oceanFriend.position.y + dy * 0.5,
+        0.84,
+      );
+      gripTentacle.scale.y = Math.max(0.25, Math.hypot(dx, dy) + 0.16);
+      gripTentacle.rotation.z = -Math.atan2(dx, dy);
+      sparkling(
+        sparks,
+        t,
+        0.13,
+        -0.58,
+        resisted ? 0.48 : opening > 0.85 ? 0.83 : released ? opening * 0.7 : 0,
+      );
     },
   };
 }
 
 function coloredLaundry(ctx) {
+  ctx.hint?.(-1.51, 0.62, 1.64, 1.67);
   background(ctx, "#cce7e8");
   const colors = [coral, gold, blue];
   const arches = colors.map((color, i) => {
@@ -489,7 +695,9 @@ function coloredLaundry(ctx) {
       new T.TorusGeometry(r, 0.132, 9, 40, Math.PI),
       new T.MeshStandardMaterial({ color, roughness: 0.32 }),
     );
-    m.position.set(0, 0.67, -0.04);
+    ctx.own(m.geometry);
+    ctx.own(m.material);
+    m.position.set(0, 0.28, -0.04);
     ctx.root.add(m);
     return m;
   });
@@ -525,7 +733,13 @@ function coloredLaundry(ctx) {
     copy.position.set(1.46 + i * 0.02, -1.84 + i * 0.018, 0.55);
     return copy;
   });
-  const toy = ctx.toy(19, -2.04, -1.74, 0.51, 0.13);
+  const dye = stains.map(() => ({
+    ink: new T.Color(white),
+    layers: 0,
+    wet: 0,
+  }));
+  let dryAge = 0,
+    aim = 0;
   let held = false,
     stainsCount = 0,
     dried = false,
@@ -533,14 +747,25 @@ function coloredLaundry(ctx) {
     frame = 0,
     timer = 0,
     shirt = 0;
-  const frames = drops.map(() => ({ t: 0, x: 0, y: 0, c: 0 }));
+  const frames = drops.map(() => ({ t: 0, x: 0, y: 0, c: 0, target: 0 }));
+  function clear() {
+    stainsCount = 0;
+    frame = 0;
+    dried = false;
+    dryAge = 0;
+    for (const f of frames) f.t = 0;
+    for (const f of dye) {
+      f.layers = 0;
+      f.wet = 0;
+      f.ink.set(white);
+    }
+  }
   function show(text) {
     controls(ctx, text, [
       [
         "새 셔츠 걸기",
         () => {
-          stainsCount = 0;
-          dried = false;
+          clear();
           shirt = (shirt + 1) % 3;
           show("새 셔츠에 다른 색을 겹쳐 보세요.");
         },
@@ -549,11 +774,11 @@ function coloredLaundry(ctx) {
         dried ? "다시 물들이기" : "셔츠 말리기",
         () => {
           if (dried) {
-            dried = false;
-            stainsCount = 0;
+            clear();
             show("무지개를 훑어서 셔츠에 색을 묻혀 보세요.");
-          } else if (stainsCount) {
+          } else if (stainsCount || frames.some((f) => f.t > 0)) {
             dried = true;
+            dryAge = 0;
             show("옷자락에서 작은 무지개가 피었어요.");
           } else show("무지개를 훑어 색을 먼저 묻혀 주세요.");
         },
@@ -561,19 +786,24 @@ function coloredLaundry(ctx) {
     ]);
   }
   function drip(p) {
-    const r = Math.hypot(p.x, p.y - 0.67);
-    if (p.y < 0.42 || r < 0.89 || r > 1.92 || dried || (last && at(p, last.x, last.y, 0.16)))
+    const r = Math.hypot(p.x, p.y - 0.28);
+    if (p.y < 0.22 || r < 0.92 || r > 1.73 || dried || (last && at(p, last.x, last.y, 0.135)))
       return;
     const c = clamp(Math.round((1.58 - r) / 0.25), 0, 2);
+    const col = clamp(Math.floor((p.x + 0.9) * 2.22), 0, 3);
+    const previous = last ?? p;
+    const pace =
+      Math.hypot(p.x - previous.x, p.y - previous.y) /
+      Math.max(0.016, (p.time ?? 0) - (previous.time ?? 0));
+    const row = pace > 3.7 ? 2 : pace > 1.5 ? 1 : 0;
     const entry = frames[frame % frames.length];
-    Object.assign(entry, { t: 1.01, x: p.x, y: p.y, c });
+    Object.assign(entry, { t: 1, x: p.x, y: p.y, c, target: row * 4 + col });
     setMaterial(drops[frame % frames.length], colors[c]);
     frame++;
-    setMaterial(stains[stainsCount % stains.length], colors[c]);
-    stainsCount++;
     last = p;
     timer = 0.7;
-    if (stainsCount === 1) show("색물이 떨어져요. 다른 색도 겹쳐 보세요.");
+    aim = col;
+    if (frame === 1) show("색물이 떨어져요. 같은 자리에 다른 색도 겹쳐 보세요.");
   }
   show("무지개를 훑어서 셔츠에 색을 묻혀 보세요.");
   return {
@@ -594,31 +824,48 @@ function coloredLaundry(ctx) {
       tee.rotation.z = Math.sin(t * 2) * (0.019 + timer * 0.03);
       tee.rotation.y = Math.sin(t * 1.3) * 0.09;
       panel.scale.x = damp(panel.scale.x, 1 + shirt * 0.08, dt);
+      if (dried) dryAge = Math.min(1, dryAge + dt * 1.8);
       stains.forEach((m, i) => {
-        m.visible = i < stainsCount;
-        m.scale.z = 0.71 + 0.28 * Math.sin(i + t * 3);
+        const d = dye[i];
+        d.wet = Math.max(0, d.wet - dt * 1.1);
+        m.visible = d.layers > 0;
+        m.scale.set(0.64 + Math.min(d.layers, 4) * 0.087 + d.wet * 0.22, 0.61 + d.wet * 0.39, 0.9);
       });
       mini.forEach((m, i) => {
-        m.visible = dried;
-        m.position.y = -1.82 + Math.sin(t * 2.4) * 0.088 + i * 0.012;
+        m.visible = dried && dryAge > 0.22;
+        m.position.set((aim - 1.5) * 0.35, -1.59 + Math.sin(t * 2.4) * 0.06 + i * 0.012, 0.55);
+        m.scale.setScalar(0.35 * dryAge);
       });
       drops.forEach((m, i) => {
         const f = frames[i];
-        f.t = Math.max(0, f.t - dt * 1.47);
+        const wasFalling = f.t > 0;
+        f.t = Math.max(0, f.t - dt * 1.8);
+        const stain = stains[f.target];
         m.visible = f.t > 0;
-        m.position.x = mix(f.x, clamp(f.x, -0.74, 0.74), 1 - f.t);
-        m.position.y = mix(-0.46, f.y, f.t * f.t);
+        m.position.x = mix(f.x, stain.position.x, 1 - f.t);
+        m.position.y = mix(f.y, tee.position.y + stain.position.y, (1 - f.t) ** 2);
+        if (wasFalling && !m.visible) {
+          const d = dye[f.target];
+          if (!d.layers) stainsCount++;
+          d.ink.lerp(new T.Color(colors[f.c]), d.layers ? 0.43 : 0.76);
+          d.layers++;
+          d.wet = 1;
+          stain.material.color.copy(d.ink);
+        }
       });
-      toy.rotation.y = Math.sin(t * 1.5) * 0.19;
+      tee.position.x = damp(tee.position.x, (aim - 1.5) * timer * 0.041, dt);
     },
   };
 }
 
 function snowfallDesk(ctx) {
+  ctx.hint?.(-1.71, 0.45, 1.71, 1.07);
   background(ctx, "#cde4f4");
   ctx.box(0, -1.78, -0.83, 5.46, 1.6, 0.42, "#e3b68e", 0.23);
   const train = ctx.toy(20, 0.01, -1.66, 1.15, 0.47);
   const lead = ctx.rod([0, 0, 0], [0.58, 0.3, 0], 0.076, gold);
+  const eraser = ctx.box(0, 0, 0.8, 0.37, 0.18, 0.145, rose, 0.066);
+  const cargo = many(7, (i) => ctx.sphere(0, 0, 0.81, 0.11 + (i % 3) * 0.018, 0.071, 0.093, white));
   const snow = many(23, (i) =>
     ctx.sphere(0, 0, -0.45, 0.036 + (i % 3) * 0.016, 0.047, 0.024, white),
   );
@@ -634,7 +881,10 @@ function snowfallDesk(ctx) {
     flakeCount = 0,
     loaded = false,
     last = null;
-  let lastSegment = 0;
+  let lastSegment = 0,
+    stroke = 0,
+    caught = 0,
+    cursoryX = 0;
   function show(
     text = erasing
       ? "지붕 한쪽을 문질러 지우면 눈이 기차에 실려요."
@@ -663,6 +913,8 @@ function snowfallDesk(ctx) {
     erasing = false;
     loaded = false;
     flakeCount = 0;
+    caught = 0;
+    lastSegment = 0;
     last = null;
     for (const f of falling) f.t = 0;
     show();
@@ -671,7 +923,13 @@ function snowfallDesk(ctx) {
     points.length = 0;
     for (let i = 0; i < 19; i++) {
       const x = (i - 9) * 0.222;
-      points.push({ x, y: 1.57 - Math.abs(x) * 0.49, covered: true });
+      points.push({
+        x,
+        y: 1.57 - Math.abs(x) * 0.49,
+        covered: true,
+        stroke,
+        age: 0,
+      });
     }
     show("지붕에 눈이 쌓여요. 지우개로 한쪽을 지워 보세요.");
   }
@@ -681,9 +939,16 @@ function snowfallDesk(ctx) {
     if (erasing) {
       let erased = false;
       points.forEach((q, i) => {
-        if (!q.covered || !at(p, q.x, q.y, 0.315)) return;
+        const radius = last
+          ? clamp(0.22 + Math.hypot(p.x - last.x, p.y - last.y) * 0.32, 0.22, 0.42)
+          : 0.24;
+        if (!q.covered || !at(p, q.x, q.y, radius)) return;
         q.covered = false;
-        Object.assign(falling[flakeCount++ % falling.length], { t: 1, x: q.x, y: q.y });
+        Object.assign(falling[flakeCount++ % falling.length], {
+          t: 1,
+          x: q.x,
+          y: q.y,
+        });
         lastSegment = i;
         erased = true;
       });
@@ -692,9 +957,19 @@ function snowfallDesk(ctx) {
         show("눈이 떨어졌어요. 기차가 받아 갈 거예요.");
       }
     } else if (points.length < line.length) {
-      points.push({ x: p.x, y: p.y, covered: true });
+      if (last && points.length < line.length - 1 && !at(p, last.x, last.y, 0.39))
+        points.push({
+          x: mix(last.x, p.x, 0.5),
+          y: mix(last.y, p.y, 0.5),
+          covered: true,
+          stroke,
+          age: 0,
+        });
+      points.push({ x: p.x, y: p.y, covered: true, stroke, age: 0 });
     }
     lead.position.set(p.x, p.y, 0.8);
+    eraser.position.set(p.x, p.y, 0.85);
+    cursoryX = last ? clamp((p.x - last.x) * 2, -0.72, 0.72) : 0;
     last = p;
   }
   show();
@@ -703,6 +978,7 @@ function snowfallDesk(ctx) {
       drawing = p.y > -0.86;
       paint = false;
       last = null;
+      if (drawing && !erasing) stroke++;
       if (drawing) point(p);
     },
     move(p) {
@@ -727,20 +1003,24 @@ function snowfallDesk(ctx) {
       line.forEach((m, i) => {
         const a = points[i],
           b = points[i + 1];
-        m.visible = Boolean(a?.covered && b?.covered);
+        m.visible = Boolean(a?.covered && b?.covered && a.stroke === b.stroke);
         if (!m.visible) return;
         m.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, 0.27);
         m.rotation.z = Math.atan2(b.y - a.y, b.x - a.x);
         m.scale.x = Math.hypot(b.x - a.x, b.y - a.y) + 0.04;
       });
       piles.forEach((m, i) => {
-        const p = points[i],
-          near = points[i + 1] || points[i - 1];
+        const p = points[i];
+        const near = [points[i + 1], points[i - 1]].find(
+          (q) => q?.covered && q.stroke === p?.stroke,
+        );
         m.visible = Boolean(p?.covered && near);
         if (!m.visible) return;
+        p.age = Math.min(2, p.age + dt);
         const slope = Math.abs((p.y - near.y) / Math.max(0.1, Math.abs(p.x - near.x)));
         const slide = clamp((slope - 0.8) * 0.13, 0, 0.23) * (0.6 + 0.4 * Math.sin(t * 4 + i));
-        m.scale.y = 0.49 + 0.38 * (1 - clamp(slope / 2.1)) + Math.sin(t * 2.3 + i) * 0.08;
+        const bank = points[i - 1]?.y > p.y && points[i + 1]?.y > p.y ? 0.39 : 0;
+        m.scale.y = (0.39 + bank + 0.57 * (1 - clamp(slope / 2.1))) * clamp(p.age * 0.92, 0.12, 1);
         m.position.set(
           p.x + (p.y > near.y ? Math.sign(near.x - p.x) * slide : 0),
           p.y + 0.104 - slide,
@@ -756,21 +1036,35 @@ function snowfallDesk(ctx) {
       );
       fall.forEach((m, i) => {
         const f = falling[i];
+        const fallingNow = f.t > 0;
         f.t = Math.max(0, f.t - dt * 0.92);
+        if (fallingNow && f.t === 0) caught++;
         m.visible = f.t > 0;
         m.position.x = mix(train.position.x, f.x, f.t);
         m.position.y = mix(-1.21, f.y, 1 - (1 - f.t) ** 2);
       });
+      cargo.forEach((m, i) => {
+        m.visible = i < caught;
+        m.position.set(
+          train.position.x + 0.34 + ((i % 3) - 1) * 0.13,
+          -1.3 + Math.floor(i / 3) * 0.085,
+          0.81,
+        );
+      });
       lead.visible = drawing && !erasing;
+      eraser.visible = drawing && erasing;
+      eraser.rotation.z = damp(eraser.rotation.z, cursoryX, dt, 10);
       sparkling(stars, t, train.position.x, -1.21, loaded ? 0.68 : 0);
     },
   };
 }
 
 function windShop(ctx) {
+  ctx.hint?.(-1.79, -0.53, 1.05, 0.05);
   background(ctx, "#d8eed2");
   ctx.box(0, -1.94, -0.8, 5.43, 1.39, 0.22, "#b7d6a2", 0.18);
   const bottle = ctx.toy(21, 0.04, -0.64, 0.99, 0.46);
+  const cork = ctx.box(0.055, 0.085, 0.77, 0.43, 0.15, 0.13, gold, 0.059);
   const fan = ctx.group(-1.79, -0.79, 1.04);
   fan.add(ctx.rod([0, -0.5, 0], [0, 0.12, 0], 0.091, stone));
   for (let i = 0; i < 7; i++) {
@@ -821,7 +1115,10 @@ function windShop(ctx) {
     released = 0,
     age = 0,
     held = false,
-    prevX = 0;
+    prevX = 0,
+    travelDir = 1,
+    spin = 0,
+    capAge = 0;
   function show(text) {
     const next = stored > 0 ? "병 열기" : gust > 0.08 ? "바람 담기" : "부채 부치기";
     controls(ctx, text, [
@@ -841,6 +1138,9 @@ function windShop(ctx) {
     stored = 0;
     released = 0;
     age = 0;
+    capAge = 0;
+    spin = 0;
+    travelDir = 1;
     held = false;
     show("왼쪽 부채를 잡고 좌우로 부쳐 보세요.");
   }
@@ -853,12 +1153,14 @@ function windShop(ctx) {
     if (gust < 0.08) return;
     stored = gust;
     gust = 0;
+    capAge = 1;
     show("병에 바람을 담았어요. 병을 다시 눌러 민들레에 열어 주세요.");
   }
   function blow() {
     released = Math.max(2, Math.round(stored * seeds.length));
     age = 0;
     stored = 0;
+    capAge = 0;
     show("병에 담은 만큼 민들레 씨앗이 날아갔어요.");
   }
   reset();
@@ -873,7 +1175,10 @@ function windShop(ctx) {
     },
     move(p) {
       if (!held) return;
-      fanWind(Math.abs(p.x - prevX) * 0.62);
+      const delta = p.x - prevX;
+      if (Math.abs(delta) > 0.016) travelDir = Math.sign(delta);
+      fanWind(Math.abs(delta) * 0.62);
+      spin = clamp(spin + delta * 7, -7, 7);
       fan.rotation.z = clamp(-p.x - 0.96, -0.69, 0.69);
       prevX = p.x;
     },
@@ -882,11 +1187,17 @@ function windShop(ctx) {
     },
     tick(dt, t) {
       if (!held) fan.rotation.z = damp(fan.rotation.z, Math.sin(t * 9) * gust * 0.32, dt);
-      vane.rotation.y += dt * (0.28 + gust * 8);
+      spin = damp(spin, 0, dt, 3.15);
+      vane.rotation.y += dt * (travelDir * (0.2 + gust * 4.2) + spin);
+      cork.scale.setScalar(damp(cork.scale.x, stored ? 1 : 0.001, dt, 13));
+      cork.position.y = 0.23 + (stored ? Math.sin(t * 5) * 0.031 : capAge * 0.1);
       clothes.forEach((m, i) => {
-        m.rotation.z = Math.sin(t * (2 + gust * 9) + i * 0.56) * (0.1 + 0.42 * gust);
+        m.rotation.z =
+          Math.sin(t * (2 + gust * 9) + i * 0.56) * (0.1 + 0.42 * gust) + travelDir * gust * 0.31;
       });
       bottle.rotation.z = Math.sin(t * 4) * stored * 0.13;
+      bottle.position.x = damp(bottle.position.x, stored ? 0.65 : 0.04, dt, 6);
+      cork.position.x = bottle.position.x + 0.037;
       wind.forEach((m, i) => {
         m.visible = (gust > 0.08 || stored > 0.03) && i < Math.ceil((gust || stored) * wind.length);
         m.position.set(
@@ -923,12 +1234,30 @@ function envelope(ctx, x, y, z) {
 }
 
 function mailLift(ctx) {
+  ctx.hint?.(1.93, -1.56, 0, 2.08);
   background(ctx, "#e1d8ec");
   ctx.box(-0.39, 0, -0.66, 3.55, 4.75, 0.25, "#a79abd", 0.21);
   ctx.box(-0.39, 0, -0.43, 2.8, 4.55, 0.15, navy, 0.13);
-  const ledges = [-1.42, -0.65, 1.62].map((y) =>
-    ctx.box(-0.38, y, -0.31, 2.65, 0.094, 0.12, lavender, 0.03),
+  const floors = [-1.56, -0.59, 1.62];
+  floors.forEach((y, i) => {
+    ctx.box(-0.4, y, -0.31, 2.65, 0.79, 0.13, ["#766f9a", "#7d76a7", "#8c86b4"][i], 0.084);
+    ctx.box(-0.4, y - 0.36, -0.2, 2.66, 0.105, 0.14, lavender, 0.034);
+    const badge = ctx.group(-1.45, y + 0.26, -0.16);
+    badge.add(ctx.box(0, 0, 0, 0.36, 0.201, 0.095, cream, 0.035));
+    for (let dot = 0; dot <= i; dot++)
+      badge.add(ctx.sphere((dot - i / 2) * 0.084, 0, 0.062, 0.028, 0.028, 0.018, ink));
+  });
+  const postal = ctx.group(-0.39, 0.51, -0.18);
+  postal.add(ctx.box(0, 0, 0, 2.51, 1.04, 0.098, cream, 0.101));
+  postal.add(ctx.box(0, 0.26, 0.067, 2.28, 0.35, 0.085, blue, 0.042));
+  for (let i = 0; i < 9; i++)
+    postal.add(
+      ctx.box((i - 4) * 0.245, 0.22, 0.118, 0.195, 0.27, 0.053, i % 2 ? cream : blue, 0.025),
+    );
+  const doors = both.map((sign) =>
+    ctx.box(-0.39 + sign * 0.68, 0.51, -0.016, 1.31, 1.03, 0.14, ink, 0.054),
   );
+  const detent = ctx.box(1.93, 0.51, 0.071, 0.36, 0.122, 0.109, blue, 0.046);
   const dotsLight = [-1.63, -0.59, 0.51, 1.62].map((y) =>
     ctx.sphere(1.93, y, -0.03, 0.082, 0.082, 0.061, cream),
   );
@@ -945,7 +1274,9 @@ function mailLift(ctx) {
   const stars = sparkles(ctx, 5);
   let level = -1.56,
     held = false,
-    mail = 0;
+    mail = 0,
+    grabOffset = 0,
+    direction = 0;
   function show() {
     controls(
       ctx,
@@ -979,14 +1310,19 @@ function mailLift(ctx) {
   show();
   return {
     down(p) {
-      held = at(p, grip.position.x, grip.position.y, 0.78) || Math.abs(p.x - 1.93) < 0.64;
+      held = at(p, grip.position.x, grip.position.y, 0.66);
+      if (held) grabOffset = grip.position.y - p.y;
       if (mail === 1 && at(p, letter.position.x, letter.position.y, 0.66)) {
         mail = 2;
         show();
       }
     },
     move(p) {
-      if (held) level = clamp(p.y, -1.63, 1.67);
+      if (held) {
+        const next = clamp(p.y + grabOffset, -1.63, 1.67);
+        direction = clamp((next - level) * 3, -0.86, 0.86);
+        level = next;
+      }
     },
     up() {
       if (held && mail === 0 && Math.abs(level - 0.52) < 0.43) {
@@ -998,6 +1334,13 @@ function mailLift(ctx) {
         mail = 3;
         show();
       }
+      if (held && mail !== 1) {
+        const stops = mail === 2 ? [...floors, 0.52] : floors;
+        const stop = stops.reduce((best, y) =>
+          Math.abs(y - level) < Math.abs(best - level) ? y : best,
+        );
+        if (Math.abs(level - stop) < 0.4) level = stop;
+      }
       held = false;
     },
     tick(dt, t) {
@@ -1008,7 +1351,16 @@ function mailLift(ctx) {
           Math.abs(grip.position.y - dotsLight[i].position.y) < 0.36 ? 1.45 : 0.8,
         );
       }
-      ledges[1].position.x = -0.39 + 0.05 * Math.sin(t * 2);
+      const open = mail === 1 || (mail === 2 && Math.abs(car.position.y - 0.52) < 0.46);
+      postal.visible = open;
+      doors.forEach((m, i) => {
+        const sign = i ? 1 : -1;
+        m.position.x = damp(m.position.x, -0.39 + sign * (open ? 1.24 : 0.68), dt, 8);
+        m.scale.x = damp(m.scale.x, open ? 0.35 : 1, dt, 8);
+      });
+      detent.scale.x = 1 + 0.2 * Math.sin(t * 3) * (mail === 0);
+      car.rotation.z = damp(car.rotation.z, direction * 0.07, dt, 8);
+      direction = damp(direction, 0, dt, 5);
       letter.position.set(
         -0.36 + (mail === 1 ? 0.38 : 0.24),
         mail === 1 ? 0.43 + 0.15 * Math.sin(t * 3.5) : car.position.y - 0.33,
@@ -1022,6 +1374,7 @@ function mailLift(ctx) {
 }
 
 function zebraCrossing(ctx) {
+  ctx.hint?.(-1.44, -0.66, 0.06, 1.63);
   background(ctx, "#dfe5c5");
   ctx.box(-1.42, -0.17, -0.53, 2.61, 4.89, 0.19, "#9c9ac3", 0.16);
   ctx.box(1.34, -0.17, -0.54, 2.59, 4.84, 0.18, blue, 0.16);
@@ -1043,13 +1396,16 @@ function zebraCrossing(ctx) {
   const stripes = many(5, (i) =>
     ctx.box(-1.44, -1.7 + i * 0.52, 0.08, 1.97, 0.266, 0.073, white, 0.046),
   );
-  const herd = both.map((k, i) => ctx.toy(23, -1.45 + i * 2.78, 1.5, 0.68, 0.65));
+  const targets = many(5, () => ({ x: 1.32, y: 0 }));
+  const landing = ctx.sphere(1.32, 0, 0.04, 0.55, 0.154, 0.054, sky);
+  const herd = both.map((_, i) => ctx.toy(23, -1.45 + i * 2.78, 1.5, 0.68, 0.65));
   const stars = sparkles(ctx, 5);
   let held = -1,
     patched = -1,
     jumped = false,
     journey = 0,
-    input = { x: 0, y: 0 };
+    input = { x: 0, y: 0 },
+    offset = { x: 0, y: 0 };
   function show(text) {
     const across = phase.filter((p) => p === 2).length;
     controls(ctx, text, [
@@ -1079,8 +1435,20 @@ function zebraCrossing(ctx) {
     phase.fill(0);
     show("흰 줄을 뽑아 얼룩말 등에 붙이거나 강 위에 놓아 보세요.");
   }
-  function put(i, state) {
+  function put(i, state, p) {
+    if (state === 2) {
+      const spots = many(3, (j) => 0.79 - j * 0.62);
+      const free = spots.filter(
+        (y) => !targets.some((t, index) => phase[index] === 2 && index !== i && t.y === y),
+      );
+      const closest = free.reduce(
+        (best, y) => (Math.abs(y - (p?.y ?? 0)) < Math.abs(best - (p?.y ?? 0)) ? y : best),
+        free[0] ?? 0,
+      );
+      targets[i] = { x: clamp(p?.x ?? 1.33, 0.77, 1.95), y: closest };
+    }
     if (state === 1 && patched >= 0) phase[patched] = 0;
+    if (patched === i && state !== 1) patched = -1;
     phase[i] = state;
     if (state === 1) patched = i;
     const across = phase.filter((p) => p === 2).length;
@@ -1101,19 +1469,24 @@ function zebraCrossing(ctx) {
     down(p) {
       held = stripes.findIndex(
         (m, i) =>
-          phase[i] === 0 &&
-          Math.abs(m.position.y - p.y) < 0.25 &&
-          Math.abs(m.position.x - p.x) < 1.08,
+          !jumped &&
+          Math.abs(m.position.y - p.y) < (phase[i] === 0 ? 0.21 : 0.19) &&
+          Math.abs(m.position.x - p.x) < (phase[i] === 0 ? 1.07 : 0.55),
       );
       input = p;
+      if (held >= 0)
+        offset = {
+          x: stripes[held].position.x - p.x,
+          y: stripes[held].position.y - p.y,
+        };
     },
     move(p) {
-      if (held >= 0) input = p;
+      if (held >= 0) input = { x: p.x + offset.x, y: p.y + offset.y };
     },
     up(p) {
       if (held < 0) return;
-      if (p.x > 0.09 && p.y < 1.42 && p.y > -1.64) put(held, 2);
-      else if (p.y > 0.69 && p.x < 0.2) put(held, 1);
+      if (p.x > 0.32 && p.y < 1.42 && p.y > -1.64) put(held, 2, p);
+      else if (at(p, herd[0].position.x, herd[0].position.y, 0.9)) put(held, 1, p);
       held = -1;
     },
     tick(dt, t) {
@@ -1121,19 +1494,21 @@ function zebraCrossing(ctx) {
       ripples.forEach((m, i) => {
         m.scale.x = 0.99 + 0.22 * Math.sin(t * 3 + i);
       });
-      const steps = phase.reduce((all, v, i) => {
-        if (v === 2) all.push(i);
-        return all;
-      }, []);
+      const steps = targets.filter((_, i) => phase[i] === 2).sort((a, b) => b.y - a.y);
+      landing.visible = held >= 0 && input.x > 0.32 && input.y < 1.42 && input.y > -1.64;
+      if (landing.visible) {
+        landing.position.x = clamp(input.x, 0.77, 1.95);
+        landing.position.y = input.y;
+      }
       stripes.forEach((m, i) => {
         const parked = phase[i] === 2,
           patch = phase[i] === 1;
         m.position.set(
-          i === held ? input.x : parked ? 1.33 : patch ? herd[0].position.x - 0.02 : -1.44,
+          i === held ? input.x : parked ? targets[i].x : patch ? herd[0].position.x - 0.02 : -1.44,
           i === held
             ? input.y
             : parked
-              ? 0.82 - steps.indexOf(i) * 0.56
+              ? targets[i].y
               : patch
                 ? herd[0].position.y - 0.088
                 : -1.7 + i * 0.52,
@@ -1143,12 +1518,19 @@ function zebraCrossing(ctx) {
         m.rotation.z = patch ? 0.32 : parked ? 0.11 * Math.sin(i) : 0;
       });
       herd.forEach((m, i) => {
-        const p = clamp(journey - i * 0.14);
+        const route = [
+          { x: i ? 1.31 : -1.48, y: 1.44 },
+          ...steps,
+          { x: 1.33 + i * 0.24, y: -1.73 },
+        ];
+        const p = clamp(journey * (i ? 1.08 : 1.22) - (i ? 0.08 : 0)) * (route.length - 1);
+        const step = Math.min(route.length - 2, Math.floor(p));
+        const f = p - step;
         m.position.x = jumped
-          ? mix(1.34, 1.35 + 0.23 * i, p)
+          ? mix(route[step].x, route[step + 1].x, f)
           : -1.48 + i * 2.79 + Math.sin(t * 1.4 + i) * 0.16;
         m.position.y = jumped
-          ? mix(1.46, -1.73, p) + Math.abs(Math.sin(p * Math.PI * 5)) * 0.25
+          ? mix(route[step].y, route[step + 1].y, f) + 0.34 * Math.sin(Math.PI * f)
           : 1.42 + 0.12 * Math.abs(Math.sin(t * 3 + i));
         m.rotation.y = Math.sin(t * 3) * 0.15;
       });
@@ -1158,8 +1540,17 @@ function zebraCrossing(ctx) {
 }
 
 function foldingTown(ctx) {
+  ctx.hint?.(-2.12, 0.29, 1.55, 0);
   background(ctx, "#f0e2c7");
-  const atlas = ctx.toy(24, 0, 1.68, 0.56, 0.41);
+  for (const [x, y] of [
+    [-2.02, 1.59],
+    [1.83, 1.56],
+    [-2.15, -1.73],
+    [1.9, -1.79],
+  ]) {
+    ctx.sphere(x, y, -0.37, 0.31, 0.168, 0.079, mint);
+    ctx.sphere(x + 0.13, y + 0.12, -0.33, 0.17, 0.15, 0.077, leaf);
+  }
   const panels = both.map((sign) => {
     const p = ctx.group(sign * 0.69, -0.18, 0.15);
     p.add(ctx.box(sign * 0.953, 0, 0, 1.97, 2.54, 0.15, sign < 0 ? "#a6d7a4" : "#b8dd9f", 0.087));
@@ -1191,14 +1582,18 @@ function foldingTown(ctx) {
   const bread = ctx.sphere(0, 0.12, 0.38, 0.238, 0.098, 0.116, gold);
   const bunch = ctx.group(0, 0.087, 0.32);
   flower(ctx, bunch, 0, 0, rose, 0.142);
-  home.add(bread);
-  other.add(bunch);
+  const handoff = ctx.group(0, 0, 0.63);
+  handoff.add(bread, bunch);
+  const source = new T.Vector3(),
+    target = new T.Vector3();
   const sparks = sparkles(ctx, 7);
   let folded = 0,
     progress = 0,
     held = null,
     transfer = 0,
-    tab = 0;
+    tab = 0,
+    delivery = 0,
+    side = 1;
   function show() {
     controls(
       ctx,
@@ -1220,6 +1615,8 @@ function foldingTown(ctx) {
             progress = 0;
             transfer = 0;
             tab = 0;
+            delivery = 0;
+            held = null;
             show();
           },
         ],
@@ -1230,6 +1627,7 @@ function foldingTown(ctx) {
     if (value === 1 && folded < 0.5) {
       tab = transfer === 0 ? 0 : 1;
       transfer = Math.min(2, transfer + 1);
+      delivery = 0;
     }
     folded = value;
     show();
@@ -1237,7 +1635,10 @@ function foldingTown(ctx) {
   show();
   return {
     down(p) {
-      if (Math.abs(p.y) < 1.62 && (folded > 0.5 || Math.abs(p.x) > 0.61)) held = p;
+      if (Math.abs(p.y) < 1.62 && (folded > 0.5 || Math.abs(p.x) > 0.61)) {
+        held = p;
+        side = Math.sign(p.x) || 1;
+      }
     },
     move(p) {
       if (!held) return;
@@ -1255,13 +1656,26 @@ function foldingTown(ctx) {
     tick(dt, t) {
       if (!held) progress = damp(progress, folded, dt);
       panels.forEach((p, i) => {
-        p.rotation.y = (i === 0 ? 1 : -1) * progress * 1.8;
+        const sign = i ? 1 : -1;
+        const weight = held && sign !== side ? 0.58 : 1;
+        p.rotation.y = damp(p.rotation.y, -sign * progress * 1.87 * weight, dt, 20);
       });
-      bread.visible = transfer >= 1;
-      bunch.visible = transfer >= 2;
+      delivery = clamp(delivery + dt * (progress > 0.55 ? 2.4 : 1.5));
+      const gifts = [
+        [bakery, home, bread],
+        [florist, other, bunch],
+      ];
+      gifts.forEach(([from, to, gift], i) => {
+        const phase = tab === i ? delivery : 1;
+        from.localToWorld(source.set(0.23, 0.12, 0.25));
+        to.localToWorld(target.set(0.24, 0.12, 0.28));
+        gift.position.copy(source.lerp(target, phase));
+        gift.position.y += Math.sin(phase * Math.PI) * 0.31;
+        gift.visible = transfer > i;
+      });
       bakery.rotation.z = Math.sin(t * 4) * (folded > 0.5 ? 0.04 : 0);
       florist.rotation.z = Math.sin(t * 4 + 1) * (folded > 0.5 ? 0.04 : 0);
-      atlas.rotation.y = Math.sin(t * 1.7) * 0.15;
+      bread.rotation.z = (1 - delivery) * 0.43 * Math.sin(t * 8);
       sparkling(
         sparks,
         t,
@@ -1274,6 +1688,7 @@ function foldingTown(ctx) {
 }
 
 function closingTime(ctx) {
+  ctx.hint?.(-1.83, 1.08);
   background(ctx, "#aebbe1");
   ctx.box(0, -1.92, -0.7, 5.45, 1.35, 0.2, "#929abc", 0.22);
   const names = ["세탁소", "횟집", "빵집"];
@@ -1299,11 +1714,20 @@ function closingTime(ctx) {
   const toast = ctx.toy(25, 1.83, 1.08, 0.39, 0.4);
   const travelers = [hanger, fish, toast];
   const manhole = ctx.sphere(0.12, -1.46, 0.11, 0.38, 0.163, 0.07, navy);
+  const grate = ctx.sphere(0.12, -1.455, 0.22, 0.375, 0.13, 0.067, ink);
+  for (const x of [-0.14, 0, 0.14])
+    ctx.box(0.12 + x, -1.455, 0.287, 0.023, 0.117, 0.041, navy, 0.01);
   const bus = ctx.group(-1.52, -1.62, 0.53);
   bus.add(ctx.box(0, 0, 0, 1.44, 0.73, 0.4, "#ffa65c", 0.143));
   for (let i = 0; i < 3; i++)
     bus.add(ctx.box((i - 1) * 0.37, 0.077, 0.225, 0.28, 0.245, 0.074, sky, 0.04));
   for (const sign of both) bus.add(ctx.sphere(sign * 0.46, -0.28, 0.18, 0.132, 0.132, 0.078, ink));
+  const wheels = bus.children.slice(-2);
+  const headlights = both.map((sign) => {
+    const m = ctx.sphere(sign * 0.6, -0.108, 0.245, 0.076, 0.062, 0.054, cream);
+    bus.add(m);
+    return m;
+  });
   const stars = sparkles(ctx, 5, cream);
   let exited = false,
     departing = 0,
@@ -1311,7 +1735,7 @@ function closingTime(ctx) {
     busCountdown = 0;
   function show(text) {
     const available = lit
-      .map((s, i) => (s.off ? null : [names[i] + " 불 끄기", () => close(i)]))
+      .map((s, i) => (s.off ? null : [names[i], () => close(i)]))
       .filter(Boolean);
     controls(ctx, text, available.length ? available : [["다시 하기", reset]]);
   }
@@ -1343,7 +1767,7 @@ function closingTime(ctx) {
   return {
     down(p) {
       const index = Math.round(p.x / 1.83) + 1;
-      if (index >= 0 && index < 3 && p.y > 0.06 && p.y < 1.94) close(index);
+      if (index >= 0 && index < 3 && at(p, (index - 1) * 1.83, 1.08, 0.78)) close(index);
     },
     move() {},
     up() {},
@@ -1358,6 +1782,12 @@ function closingTime(ctx) {
       }
       bus.position.x = -1.52 - 2.28 * departing;
       bus.position.y = -1.61 + Math.abs(Math.sin(t * 10 * departing)) * 0.07;
+      wheels.forEach((m) => {
+        m.rotation.z = departing * 22;
+      });
+      headlights.forEach((m, i) => {
+        m.scale.setScalar(0.9 + (departing > 0 ? 0.3 : 0.12) * Math.sin(t * 7 + i));
+      });
       lit.forEach((s, i) => {
         if (s.off) s.departure += dt;
         setMaterial(s.plate, s.off ? navy : gold);
@@ -1371,15 +1801,21 @@ function closingTime(ctx) {
           0.43 + p * 0.67,
         );
         m.visible = !s.off || p < 1 || (late && i === 2);
+        if (i === 1) m.scale.z = 0.36 * (1 + Math.sin(p * Math.PI) * 0.2);
+        if (i === 1 && p > 0.69) m.position.z = mix(1.1, 0.07, clamp((p - 0.69) * 3.24));
         m.rotation.z = s.off && p < 1 ? Math.sin(t * 17) * 0.21 : 0;
       });
-      manhole.scale.y = 1 + Math.sin(t * 5) * clamp(lit[1].departure) * 0.16;
+      const diving = lit[1].departure > 0.35 && lit[1].departure < 1.04;
+      grate.position.y = damp(grate.position.y, diving ? -1.14 : -1.455, dt, 14);
+      grate.rotation.x = damp(grate.rotation.x, diving ? 0.78 : 0, dt, 16);
+      manhole.scale.y = 1 + (diving ? 0.12 : 0) * Math.sin(t * 8);
       sparkling(stars, t, bus.position.x, -1.39, departing > 0 && !exited ? 0.68 : 0);
     },
   };
 }
 
 function lostAndFound(ctx) {
+  ctx.hint?.(-1.96, -1.76, 1.8, 0);
   background(ctx, "#e4d6e7");
   ctx.box(0, -1.12, -0.89, 5.43, 2.52, 0.23, "#c0aec4", 0.19);
   ctx.box(0, -0.99, -0.67, 4.8, 1.67, 0.19, "#776985", 0.2);
@@ -1388,14 +1824,16 @@ function lostAndFound(ctx) {
   lamp.add(ctx.box(0, -0.255, 0, 0.3, 0.48, 0.25, ink, 0.093));
   lamp.add(ctx.box(0, 0.06, 0, 0.455, 0.25, 0.29, gold, 0.072));
   const beamMesh = new T.Mesh(
-    new T.ConeGeometry(0.67, 1.52, 26, 1, true),
-    new T.MeshBasicMaterial({
-      color: "#ffeac0",
-      transparent: true,
-      opacity: 0.29,
-      depthWrite: false,
-      side: T.DoubleSide,
-    }),
+    ctx.own(new T.ConeGeometry(0.67, 1.52, 26, 1, true)),
+    ctx.own(
+      new T.MeshBasicMaterial({
+        color: "#ffeac0",
+        transparent: true,
+        opacity: 0.29,
+        depthWrite: false,
+        side: T.DoubleSide,
+      }),
+    ),
   );
   beamMesh.position.set(0, 0.925, -0.024);
   beamMesh.rotation.z = Math.PI;
@@ -1405,9 +1843,14 @@ function lostAndFound(ctx) {
     [0.0, -1.03],
     [0.89, -0.71],
   ];
-  const valuables = spots.map(([x, y], i) =>
-    ctx.sphere(x, y, 0.53, 0.157, 0.096, 0.07, i === 0 ? gold : lavender),
-  );
+  const valuables = spots.map(([x, y], i) => {
+    const g = ctx.group(x, y, 0.55);
+    g.add(ctx.sphere(0, 0, 0, 0.157, 0.124, 0.07, i === 0 ? gold : lavender));
+    if (i)
+      for (const side of both) g.add(ctx.sphere(side * 0.039, 0, 0.061, 0.018, 0.019, 0.016, ink));
+    else g.add(ctx.box(0, 0, 0.068, 0.026, 0.118, 0.021, cream, 0.01));
+    return g;
+  });
   const furniture = spots.map(([x, y], i) => {
     const g = ctx.group(x, y, 0.6);
     g.add(
@@ -1437,7 +1880,10 @@ function lostAndFound(ctx) {
     away = false,
     furnished = false,
     launched = false,
-    pinsAge = 0;
+    pinsAge = 0,
+    aim = 0,
+    throwSpeed = 1,
+    lastBall = null;
   function investigate() {
     if (!light) return;
     if (Math.abs(lamp.position.x) < 1.24) {
@@ -1486,7 +1932,7 @@ function lostAndFound(ctx) {
   function launch() {
     launched = true;
     pinsAge = 0;
-    show("구슬이 핀을 쓰러뜨렸어요. 소파 밑에 볼링장이 있었네요.");
+    show("소파 밑 볼링장으로 구슬이 굴러가요.");
   }
   function reset() {
     light = true;
@@ -1495,6 +1941,9 @@ function lostAndFound(ctx) {
     furnished = false;
     launched = false;
     pinsAge = 0;
+    aim = 0;
+    throwSpeed = 1;
+    lastBall = null;
     ball.position.set(1.98, -1.91, 1.03);
     lamp.position.set(-1.96, -1.77, 1.08);
     show("손전등을 소파 아래로 옮겨 보세요.");
@@ -1502,41 +1951,56 @@ function lostAndFound(ctx) {
   reset();
   return {
     down(p) {
-      if (furnished && !launched && at(p, ball.position.x, ball.position.y, 0.55)) held = "ball";
-      else if (p.y < 0.05 && (at(p, lamp.position.x, lamp.position.y, 1.0) || p.y < -1.15))
-        held = "flashlight";
+      if (furnished && !launched && at(p, ball.position.x, ball.position.y, 0.43)) {
+        held = "ball";
+        lastBall = p;
+      } else if (at(p, lamp.position.x, lamp.position.y, 0.77)) held = "flashlight";
     },
     move(p) {
       if (held === "ball") {
         ball.position.x = clamp(p.x, -2.43, 2.43);
         ball.position.y = clamp(p.y, -2.21, -0.43);
+        const dt = Math.max(0.016, (p.time ?? 0) - (lastBall.time ?? 0));
+        throwSpeed = clamp(((p.y - lastBall.y) / dt) * 0.26, 0.65, 1.85);
+        lastBall = p;
       }
       if (held === "flashlight") {
+        lamp.rotation.z = clamp((lamp.position.x - p.x) * 0.92, -0.39, 0.39);
         lamp.position.x = clamp(p.x, -2.25, 2.25);
         investigate();
       }
     },
     up(p) {
-      if (held === "ball" && p.y > -1.65 && Math.abs(p.x) < 1.4) launch();
-      else if (held === "ball") ball.position.set(1.98, -1.91, 1.03);
+      if (held === "ball" && p.y > -1.65 && Math.abs(p.x) < 1.4) {
+        aim = clamp(p.x, -0.64, 0.64);
+        launch();
+      } else if (held === "ball") ball.position.set(1.98, -1.91, 1.03);
       held = null;
     },
     tick(dt, t) {
       beamMesh.visible = light;
+      lamp.rotation.z = damp(lamp.rotation.z, 0, dt, 8);
       sofa.rotation.y = 0.034 * Math.sin(t * 1.7);
       if (launched) {
-        pinsAge = Math.min(1.4, pinsAge + dt);
-        ball.position.x = damp(ball.position.x, 0.03, dt, 4);
-        ball.position.y = damp(ball.position.y, -1.08, dt, 4.5);
+        const before = pinsAge;
+        pinsAge = Math.min(1.4, pinsAge + dt * throwSpeed);
+        ball.position.x = damp(ball.position.x, aim, dt, 4 * throwSpeed);
+        ball.position.y = damp(ball.position.y, -0.9, dt, 4.5 * throwSpeed);
+        if (before < 0.38 && pinsAge >= 0.38)
+          show("구슬이 핀을 쓰러뜨렸어요. 소파 밑에 볼링장이 있었네요.");
       }
       pins.forEach((m, i) => {
         m.visible = launched;
-        m.rotation.z = clamp(pinsAge - i * 0.055) * (-1) ** i * 1.32;
+        const contact = clamp((pinsAge - 0.25 - Math.abs(aim - m.position.x) * 0.32) * 2.7);
+        m.rotation.z = contact * Math.sign(m.position.x - aim || 1) * (0.87 + throwSpeed * 0.26);
         m.position.y =
           -0.69 - Math.floor(i / 3) * 0.21 + clamp(pinsAge) * 0.18 * Math.sin(pinsAge * 3 + i);
       });
       spots.forEach(([x], i) => {
-        const visible = light && Math.abs(lamp.position.x - x) < 1.22;
+        const bright = clamp(1.23 - Math.abs(lamp.position.x - x) * 0.94);
+        const visible = light && bright > 0.03;
+        valuables[i].scale.setScalar(damp(valuables[i].scale.x, 0.72 + bright * 0.28, dt));
+        furniture[i].scale.setScalar(damp(furniture[i].scale.x, 0.49 + bright * 0.51, dt));
         valuables[i].visible = visible && !furnished && !launched;
         furniture[i].visible = visible && furnished && !launched;
       });
@@ -1546,6 +2010,7 @@ function lostAndFound(ctx) {
 }
 
 function stampShop(ctx) {
+  ctx.hint?.(-0.78, 0.23);
   background(ctx, "#c5cae6");
   ctx.box(0, 0.38, -0.74, 4.97, 3.58, 0.27, "#fff0d8", 0.2);
   const marks = many(9, (i) => {
@@ -1568,8 +2033,11 @@ function stampShop(ctx) {
   });
   const stamps = [gold, mint, coral].map((color, i) => {
     const x = (i - 1) * 1.61;
-    const fancy = ctx.toy(27, x, -1.87, 0.56, 0.57);
-    fancy.rotation.z = (i - 1) * -0.1;
+    const fancy = ctx.group(x, -1.87, 0.57);
+    fancy.add(ctx.box(0, -0.13, 0, 0.7, 0.194, 0.31, color, 0.062));
+    fancy.add(ctx.box(0, -0.251, 0, 0.7, 0.09, 0.31, ink, 0.035));
+    fancy.add(ctx.sphere(0, 0.13, 0, 0.167, 0.228, 0.154, color));
+    fancy.add(ctx.sphere(0, 0.29, 0, 0.224, 0.154, 0.183, color));
     const badge = ctx.sphere(x, -2.1, 0.81, 0.168, 0.093, 0.06, color);
     return { fancy, badge };
   });
@@ -1580,7 +2048,7 @@ function stampShop(ctx) {
     sequence = 0,
     lastAt = null,
     path = null,
-    above = null;
+    lift = 0;
   let active = marks[0];
   function show(message) {
     controls(ctx, message ?? labels[choice] + " 도장을 골랐어요. 종이에 꾹 찍어 보세요.", [
@@ -1602,32 +2070,46 @@ function stampShop(ctx) {
     sequence = 0;
     choice = 0;
     path = null;
-    above = null;
+    lift = 0;
     lastAt = null;
     show();
   }
-  function stamp(x, y) {
+  function stamp(x, y, force = 1) {
     const neighbor = marks.find(
       (m) => m.k === choice && m.k === 1 && at({ x, y }, m.g.position.x, m.g.position.y, 0.65),
     );
-    if (neighbor) path = { x: neighbor.g.position.x, y: neighbor.g.position.y, toX: x, toY: y };
+    if (neighbor)
+      path = {
+        x: neighbor.g.position.x,
+        y: neighbor.g.position.y,
+        toX: x,
+        toY: y,
+      };
     const moonFirst = marks.some((m) => m.k === 0);
     const houseFirst = marks.find((m) => m.k === 2);
     active = marks[sequence++ % marks.length];
     active.g.position.set(clamp(x, -2.2, 2.2), clamp(y, -1.12, 1.87), 0.53);
     active.k = choice;
-    active.animate = 1;
+    active.animate = force;
+    lift = force;
     if (choice === 0 && houseFirst) {
-      above = houseFirst;
-      active.g.position.x = clamp(above.g.position.x + 0.16, -2.17, 2.17);
-      active.g.position.y = clamp(above.g.position.y + 0.63, -0.9, 1.92);
+      active.g.position.x = clamp(houseFirst.g.position.x + 0.16, -2.17, 2.17);
+      active.g.position.y = clamp(houseFirst.g.position.y + 0.63, -0.9, 1.92);
       show("집 지붕 위로 달이 떠올랐어요.");
     } else if (choice === 2 && moonFirst) {
       setMaterial(active.window, gold);
       show("달빛이 드니 집 창문에 불이 켜졌어요.");
     } else {
       if (choice === 2) setMaterial(active.window, ink);
-      show(path && choice === 1 ? "나무 사이에 작은 오솔길이 생겼어요." : null);
+      show(
+        path && choice === 1
+          ? "나무 사이에 작은 오솔길이 생겼어요."
+          : [
+              "달이 떴어요. 집 도장도 찍어 볼까요?",
+              "나무가 자랐어요. 옆에 한 그루 더 찍어 봐요.",
+              "집을 지었어요. 하늘에 달을 띄워 볼까요?",
+            ][choice],
+      );
     }
   }
   reset();
@@ -1643,7 +2125,10 @@ function stampShop(ctx) {
     },
     move(p) {
       if (lastAt && p.y > -1.19 && !at(p, lastAt.x, lastAt.y, 0.55)) {
-        stamp(p.x, p.y);
+        const speed =
+          Math.hypot(p.x - lastAt.x, p.y - lastAt.y) /
+          Math.max(0.016, (p.time ?? 0) - (lastAt.time ?? 0));
+        stamp(p.x, p.y, clamp(1.18 - speed * 0.07, 0.43, 1));
         lastAt = p;
       }
     },
@@ -1660,8 +2145,10 @@ function stampShop(ctx) {
         m.g.rotation.z = Math.sin(t * 4 + m.i) * m.animate * 0.19;
         m.g.scale.setScalar(1 + m.animate * 0.31);
       });
+      lift = Math.max(0, lift - dt * 3.4);
       stamps.forEach(({ fancy, badge }, i) => {
-        fancy.position.y = damp(fancy.position.y, i === choice ? -1.72 : -1.91, dt);
+        fancy.position.y = damp(fancy.position.y, i === choice ? -1.72 + lift * 0.23 : -1.91, dt);
+        fancy.scale.y = damp(fancy.scale.y, i === choice ? 1 - lift * 0.23 : 1, dt, 18);
         badge.scale.setScalar(i === choice ? 1.4 : 0.78);
       });
       trail.forEach((m, i) => {
@@ -1677,9 +2164,16 @@ function stampShop(ctx) {
 }
 
 function hamsterParcel(ctx) {
+  ctx.hint?.(-1.47, -0.058, 2.63, 0);
   background(ctx, "#f4ded2");
   ctx.box(0, -1.33, -0.69, 5.42, 2.44, 0.19, "#e9bb9c", 0.2);
   const parcel = ctx.box(0, -1.04, 0.27, 3.27, 1.83, 1.11, "#dba46e", 0.167);
+  ctx.box(0, -0.54, -0.27, 3.08, 0.96, 0.16, "#bd855a", 0.085);
+  ctx.box(0, -0.89, 0.48, 3.05, 0.79, 0.33, "#c18c62", 0.11);
+  ctx.box(-1.33, -0.89, 0.68, 0.2, 1.6, 0.43, "#e9bc91", 0.071);
+  ctx.box(1.33, -0.89, 0.68, 0.2, 1.6, 0.43, "#e9bc91", 0.071);
+  const lid = ctx.box(0, -0.182, 0.34, 3.32, 0.58, 0.66, "#e9bc91", 0.115);
+  lid.rotation.x = -0.22;
   const seam = ctx.box(0, -0.21, 0.85, 3.22, 0.085, 0.101, "#af7756", 0.037);
   const flaps = both.map((sign) => {
     const g = ctx.group(sign * 1.38, -0.225, 0.41);
@@ -1695,7 +2189,7 @@ function hamsterParcel(ctx) {
   ctx.box(0.65, -1.15, 0.89, 1.05, 0.56, 0.091, cream, 0.071);
   for (let i = 0; i < 5; i++)
     ctx.box(0.39 + i * 0.124, -1.16, 0.949, 0.06, 0.17 + (i % 2) * 0.095, 0.035, stone, 0.013);
-  const buddy = ctx.toy(28, 0, 0.53, 1.17, 0.56);
+  const ribbon = many(9, (i) => ctx.box(0, 0, 1.08 + i * 0.011, 0.176, 0.19, 0.052, cream, 0.029));
   const sleeper = ctx.group(0, 0.31, 0.69);
   sleeper.add(ctx.sphere(0, 0, 0, 0.68, 0.48, 0.28, "#eeb66e"));
   for (const sign of both) {
@@ -1706,7 +2200,22 @@ function hamsterParcel(ctx) {
   const eyes = both.map((sign) => ctx.sphere(sign * 0.212, 0.061, 0.38, 0.063, 0.02, 0.034, navy));
   eyes.forEach((m) => sleeper.add(m));
   sleeper.add(ctx.sphere(0, 0.009, 0.386, 0.056, 0.039, 0.03, stone));
-  const confetti = many(23, (i) =>
+  const pajama = ctx.group(0, -0.38, 0.22);
+  pajama.add(ctx.sphere(0, -0.173, 0, 0.45, 0.365, 0.185, sky));
+  for (const sign of both) {
+    pajama.add(ctx.sphere(sign * 0.35, -0.15, 0.032, 0.182, 0.118, 0.12, blue));
+    pajama.add(ctx.sphere(sign * 0.51, -0.08, 0.041, 0.094, 0.091, 0.087, cream));
+  }
+  for (const [x, y] of [
+    [0, -0.06],
+    [-0.13, -0.23],
+    [0.13, -0.29],
+  ])
+    pajama.add(ctx.star(x, y, 0.147, 0.063, cream));
+  sleeper.add(pajama);
+  const cannon = ctx.box(0.57, -0.53, 0.89, 0.17, 0.54, 0.14, coral, 0.057);
+  cannon.rotation.z = -0.43;
+  const confetti = many(20, (i) =>
     ctx.box(0, 0, 1.27, 0.126, 0.067, 0.04, [blue, rose, gold, mint][i % 4], 0.02),
   );
   const zzz = sparkles(ctx, 4, cream);
@@ -1716,7 +2225,9 @@ function hamsterParcel(ctx) {
     passed = 0,
     t0 = 0,
     dragOrigin = 0,
-    elapsed = 0;
+    elapsed = 0,
+    peelAt = 0,
+    paused = false;
   function show() {
     controls(
       ctx,
@@ -1743,6 +2254,7 @@ function hamsterParcel(ctx) {
   }
   function reset() {
     peel = 0;
+    paused = false;
     touched = null;
     mode = 0;
     passed = 0;
@@ -1751,22 +2263,26 @@ function hamsterParcel(ctx) {
   reset();
   return {
     down(p) {
-      if (peel < 1 && p.y > -0.87 && p.y < 0.64) {
+      if (peel < 1 && at(p, -1.47 + peel * 2.96, -0.058, 0.6)) {
         touched = p;
         t0 = p.time ?? elapsed;
+        peelAt = elapsed;
         dragOrigin = peel;
       }
     },
     move(p) {
       if (!touched) return;
-      peel = clamp(dragOrigin + (p.x - touched.x) / 2.6);
-      if (peel >= 1) finish((p.time ?? elapsed) - t0 < 0.53);
+      const next = clamp(dragOrigin + (p.x - touched.x) / 2.6, dragOrigin, 1);
+      if (next > peel + 0.006) peelAt = elapsed;
+      peel = next;
+      if (peel >= 1) finish(!paused && (p.time ?? elapsed) - t0 < 0.53);
     },
     up(p) {
       if (!touched) return;
       const speed = (p.x - touched.x) / Math.max(0.015, (p.time ?? elapsed) - t0);
-      if (peel > 0.84) finish(speed > 4.8);
+      if (peel > 0.84) finish(!paused && speed > 4.8);
       else if (peel > 0.14) {
+        paused = true;
         mode = 1;
         show();
       }
@@ -1775,9 +2291,17 @@ function hamsterParcel(ctx) {
     tick(dt, t) {
       elapsed = t;
       if (mode >= 2) passed += dt;
+      if (touched && mode === 0 && peel > 0.18 && elapsed - peelAt > 0.32) {
+        paused = true;
+        mode = 1;
+        show();
+      }
       flaps.forEach((g, i) => {
-        g.rotation.z = damp(g.rotation.z, (i ? 1 : -1) * peel * 1.04, dt);
+        g.rotation.z = damp(g.rotation.z, (i ? -1 : 1) * peel * 1.2, dt, 12);
+        g.rotation.x = damp(g.rotation.x, 0.29 + peel * 0.87, dt, 12);
       });
+      lid.scale.y = damp(lid.scale.y, 1 - peel * 0.79, dt, 10);
+      lid.position.y = damp(lid.position.y, -0.182 - peel * 0.26, dt, 10);
       seam.scale.x = 1 - 0.63 * peel;
       parcel.rotation.z = mode === 3 ? Math.sin(passed * 23) * Math.max(0, 1 - passed) * 0.045 : 0;
       pull.position.x = -1.47 + peel * 2.96;
@@ -1785,22 +2309,33 @@ function hamsterParcel(ctx) {
       strips.forEach((m, i) => {
         m.visible = i >= peel * strips.length;
       });
-      buddy.visible = mode === 3;
-      buddy.position.y =
-        0.51 + Math.abs(Math.sin(passed * 11)) * 0.35 * Math.max(0, 1 - passed * 0.51);
-      sleeper.visible = mode === 1 || mode === 2;
+      ribbon.forEach((m, i) => {
+        const f = (i + 1) / ribbon.length;
+        m.visible = peel > f * 0.63 && peel < 1;
+        m.position.x = pull.position.x - f * (0.46 + peel * 0.87);
+        m.position.y = -0.035 + Math.sin(f * Math.PI) * 0.36 + Math.sin(t * 11 + i) * 0.023;
+        m.rotation.z = Math.cos(f * Math.PI) * 0.46;
+      });
+      cannon.visible = mode === 3;
+      pajama.visible = mode === 3;
+      sleeper.visible = mode > 0;
       sleeper.position.y = damp(
         sleeper.position.y,
-        mode === 1 ? 0.118 : 0.38 + 0.025 * Math.sin(t * 3),
+        mode === 1
+          ? 0.095
+          : mode === 3
+            ? 0.64 + Math.abs(Math.sin(passed * 10)) * 0.31 * Math.max(0, 1 - passed)
+            : 0.34 + 0.025 * Math.sin(t * 3),
         dt,
       );
-      eyes[1].scale.y = mode === 1 ? 3.4 : 1;
+      eyes[0].scale.y = damp(eyes[0].scale.y, mode === 3 ? 3.1 : 1, dt, 17);
+      eyes[1].scale.y = damp(eyes[1].scale.y, mode === 1 || mode === 3 ? 3.1 : 1, dt, 17);
       confetti.forEach((m, i) => {
         const a = i * 2.39996,
           age = passed * 0.89;
         m.visible = mode === 3 && age < 1.67;
         m.position.set(
-          Math.cos(a) * (0.12 + age) * (1.45 + (i % 5) * 0.15),
+          0.58 + Math.cos(a) * (0.12 + age) * (1.31 + (i % 5) * 0.14),
           0.55 + age * (2.55 + 0.52 * Math.sin(a)) - age * age * 1.52,
           1.29,
         );
@@ -1812,6 +2347,7 @@ function hamsterParcel(ctx) {
 }
 
 function instantFrog(ctx) {
+  ctx.hint?.(0.51, 1.94);
   background(ctx, "#d9e6dd");
   ctx.box(0, -1.54, -0.68, 5.39, 1.89, 0.18, "#b7d6aa", 0.29);
   const pond = ctx.sphere(-0.51, -0.91, -0.16, 1.91, 0.637, 0.132, blue);
@@ -1826,7 +2362,10 @@ function instantFrog(ctx) {
   camera.add(ctx.sphere(0, -0.052, 0.345, 0.335, 0.335, 0.114, navy));
   camera.add(ctx.sphere(0, -0.052, 0.445, 0.247, 0.244, 0.071, sky));
   camera.add(ctx.sphere(-0.058, 0.023, 0.497, 0.092, 0.088, 0.038, white));
-  camera.add(ctx.box(0.515, 0.492, 0.023, 0.26, 0.116, 0.24, gold, 0.048));
+  const shutter = ctx.box(0.515, 0.492, 0.023, 0.26, 0.116, 0.24, gold, 0.048);
+  camera.add(shutter);
+  const flash = ctx.sphere(0.57, 0.285, 0.27, 0.124, 0.072, 0.079, white);
+  camera.add(flash);
   const photo = [-1.29, 1.29].map((x, i) => {
     const g = ctx.group(x, -0.55, 0.66);
     g.add(ctx.box(0, 0, 0, 1.42, 1.65, 0.166, white, 0.089));
@@ -1835,7 +2374,9 @@ function instantFrog(ctx) {
     g.add(ctx.sphere(-0.28, -0.208, 0.155, 0.264, 0.125, 0.035, mint));
     return { g, image, x, i };
   });
-  const hero = ctx.toy(29, -0.85, -0.62, 0.62, 0.82);
+  const corners = both.map((sign) =>
+    ctx.rod([sign * 0.12, 0, 0], [sign * 0.28, 0, 0], 0.023, cream),
+  );
   const frog = ctx.group(-0.9, -0.6, 1.33);
   frog.add(ctx.sphere(0, -0.12, 0, 0.399, 0.264, 0.239, leaf));
   frog.add(ctx.sphere(0, 0.031, 0.071, 0.447, 0.297, 0.279, mint));
@@ -1856,7 +2397,9 @@ function instantFrog(ctx) {
     fromX = -0.6,
     fromY = -0.61,
     selected = -1,
-    offset = { x: 0, y: 0 };
+    offset = { x: 0, y: 0 },
+    flashAge = 0,
+    cursor = null;
   function show(message) {
     controls(ctx, message, [
       ["찰칵", take],
@@ -1876,12 +2419,16 @@ function instantFrog(ctx) {
     jump = 1;
   }
   function take() {
+    flashAge = 1;
     if (shots === 0) {
       shots = 1;
+      photo[0].g.position.set(-0.24, 0.89, 0.66);
+      frog.position.set(-0.24, 0.89, 1.33);
       leap(-1);
       show("개구리가 인화지 밖으로 나왔어요. 빈 사진을 가까이 대 보세요.");
     } else if (shots === 1) {
       shots = 2;
+      photo[1].g.position.set(0.35, 0.78, 0.66);
       leap(1);
       show("사진을 나란히 놓거나 눌러 보면 개구리가 건너가요.");
     } else leap(current === 0 ? 1 : 0);
@@ -1892,13 +2439,16 @@ function instantFrog(ctx) {
     landing = -1;
     jump = 0;
     selected = -1;
+    cursor = null;
+    flashAge = 0;
+    frog.position.set(-0.83, -0.72, 0.66);
     photo.forEach((card) => card.g.position.set(card.x, -0.55, 0.66));
     show("카메라 셔터를 눌러 연못을 찍어 보세요.");
   }
   reset();
   return {
     down(p) {
-      if (at(p, 0, 1.47, 1.04)) {
+      if (at(p, 0, 1.47, 0.91) || at(p, 0.51, 1.94, 0.4)) {
         take();
         return;
       }
@@ -1906,12 +2456,14 @@ function instantFrog(ctx) {
         (card, i) => i < shots && at(p, card.g.position.x, card.g.position.y, 0.87),
       );
       if (selected >= 0) {
+        cursor = p;
         const q = photo[selected].g.position;
         offset = { x: p.x - q.x, y: p.y - q.y };
       }
     },
     move(p) {
       if (selected < 0) return;
+      cursor = p;
       photo[selected].g.position.x = clamp(p.x - offset.x, -2.06, 2.06);
       photo[selected].g.position.y = clamp(p.y - offset.y, -1.84, 0.42);
     },
@@ -1923,21 +2475,34 @@ function instantFrog(ctx) {
             leap(0);
             show("개구리가 사진으로 들어갔어요. 한 장 더 찍어 보세요.");
           }
-        } else if (selected !== current) leap(selected);
-        else if (Math.abs(photo[0].g.position.x - photo[1].g.position.x) < 1.84) leap(1 - selected);
+        } else if (selected !== current) {
+          leap(selected);
+          show("개구리가 다른 사진으로 건너갔어요.");
+        } else if (at(photo[0].g.position, photo[1].g.position.x, photo[1].g.position.y, 1.84))
+          leap(1 - selected);
       }
       selected = -1;
+      cursor = null;
     },
     tick(dt, t) {
       photo.forEach((p, i) => {
         p.g.visible = i < shots;
         p.g.rotation.z = selected === i ? 0.09 * Math.sin(t * 6) : i ? 0.12 : -0.11;
         setMaterial(p.image, current === i ? blue : sky);
+        if (selected !== i && p.g.position.y > 0.43) {
+          p.g.position.x = damp(p.g.position.x, p.x, dt, 7);
+          p.g.position.y = damp(p.g.position.y, -0.55, dt, 7);
+        }
       });
-      hero.visible = shots === 0;
-      hero.rotation.z = Math.sin(t * 3) * 0.1;
+      flashAge = Math.max(0, flashAge - dt * 4.5);
+      flash.scale.setScalar(1 + flashAge * 2.6);
+      shutter.position.y = 0.492 - flashAge * 0.058;
+      corners.forEach((m, i) => {
+        m.visible = selected >= 0 && Boolean(cursor);
+        if (m.visible) m.position.set(cursor.x + (i ? 0.76 : -0.76), cursor.y - 0.79, 1.5);
+      });
       pond.scale.y = 1 + 0.04 * Math.sin(t * 2);
-      frog.visible = shots > 0;
+      frog.visible = true;
       if (jump > 0) {
         jump = Math.max(0, jump - dt * 1.82);
         const dest = landing >= 0 ? photo[landing].g.position : { x: 0.59, y: -1.14 };
@@ -1948,25 +2513,41 @@ function instantFrog(ctx) {
         frog.position.x = photo[current].g.position.x;
         frog.position.y = photo[current].g.position.y + 0.1 * Math.sin(t * 3);
       }
-      frog.scale.setScalar(current >= 0 && jump === 0 ? 0.73 : 0.97);
+      frog.scale.setScalar(shots === 0 ? 0.77 : current >= 0 && jump === 0 ? 0.73 : 0.97);
+      frog.scale.y *= jump > 0 ? 1 + Math.sin(Math.PI * jump) * 0.28 : 1 + Math.sin(t * 4) * 0.035;
+      frog.position.z = shots === 0 ? 0.66 : 1.33;
       sparkling(stars, t, 0, 1.52, jump > 0.58 ? jump * 0.9 : 0);
     },
   };
 }
 
 function finalBite(ctx) {
+  ctx.hint?.(-1.99, -0.59, 1.55, 0);
   background(ctx, "#f2d7cb");
   const plate = ctx.sphere(0, -0.48, -0.18, 2.13, 1.36, 0.27, rose);
   ctx.sphere(0, -0.47, 0.023, 1.97, 1.21, 0.19, white);
-  const full = ctx.toy(30, 0, -0.37, 1.19, 0.62);
+  const full = ctx.group(0, -0.37, 0.62);
+  full.add(ctx.sphere(0, 0, 0, 0.67, 0.38, 0.305, cream));
+  for (let i = 0; i < 8; i++) {
+    const x = (i - 3.5) * 0.136;
+    const pleat = ctx.sphere(x, 0.25 - Math.abs(x) * 0.18, 0.047, 0.087, 0.133, 0.207, "#ffe3bd");
+    pleat.rotation.z = -x * 0.65;
+    full.add(pleat);
+  }
+  for (const sign of both) {
+    full.add(ctx.sphere(sign * 0.186, 0.022, 0.285, 0.047, 0.058, 0.022, navy));
+    full.add(ctx.sphere(sign * 0.319, -0.036, 0.274, 0.072, 0.041, 0.031, rose));
+  }
+  full.add(ctx.sphere(0, -0.045, 0.311, 0.098, 0.061, 0.031, navy));
+  full.add(ctx.sphere(0, -0.072, 0.337, 0.055, 0.027, 0.016, rose));
   const halves = both.map((sign) => {
     const g = ctx.group(sign * 0.25, -0.38, 0.82);
     g.add(ctx.sphere(0, 0, 0, 0.57, 0.284, 0.288, cream));
-    g.add(ctx.sphere(sign * 0.22, -0.039, 0.11, 0.28, 0.196, 0.248, gold));
+    g.add(ctx.sphere(-sign * 0.24, -0.039, 0.116, 0.257, 0.196, 0.235, gold));
     for (let i = 0; i < 3; i++) {
       g.add(
         ctx.sphere(
-          sign * 0.21 + (i - 1) * 0.13,
+          -sign * 0.21 + (i - 1) * 0.11,
           -0.052 + (i % 2) * 0.06,
           0.281,
           0.06,
@@ -2006,7 +2587,9 @@ function finalBite(ctx) {
     held = false,
     pressure = 0,
     gesture = null,
-    shared = 0;
+    shared = 0,
+    pull = 0,
+    twist = 0;
   function show() {
     controls(
       ctx,
@@ -2031,6 +2614,8 @@ function finalBite(ctx) {
       pressure = 0;
       held = false;
       shared = 0;
+      pull = 0;
+      twist = 0;
     } else {
       phase++;
       if (phase === 1) pressure = 1;
@@ -2045,7 +2630,10 @@ function finalBite(ctx) {
       if (phase === 0 && (p.x < -0.75 || at(p, 0, -0.37, 0.74))) {
         held = true;
         gesture = p;
-      } else if (phase > 0 && p.y < 0.35 && p.y > -1.43) {
+      } else if (
+        (phase === 2 && at(p, 0, -0.37, 0.86)) ||
+        (phase === 3 && at(p, halves[1].position.x, halves[1].position.y, 0.72))
+      ) {
         held = true;
         gesture = p;
       }
@@ -2055,28 +2643,34 @@ function finalBite(ctx) {
       if (phase === 0) {
         pressure = clamp((p.x - gesture.x) * 0.91);
         if (pressure > 0.55) advance();
-      } else if (
-        phase === 2 &&
-        (Math.abs(p.x - gesture.x) > 0.55 || Math.abs(p.y - gesture.y) > 0.53)
-      )
-        advance();
-      else if (phase === 3) shared = clamp(Math.max(shared, (p.x - 0.22) * 0.61));
+      } else if (phase === 2) {
+        pull = clamp(Math.hypot(p.x - gesture.x, p.y - gesture.y) * 1.57);
+        twist = clamp((p.y - gesture.y) * 0.68, -0.41, 0.41);
+        if (pull > 0.9) advance();
+      } else if (phase === 3) shared = clamp((p.x - 0.22) * 0.61);
     },
     up(p) {
       if (!held) return;
       if (phase === 1) advance();
-      else if (phase === 2 && at(p, 0, -0.37, 0.79)) advance();
-      else if (phase === 3 && (shared > 0.57 || p.x > 1.08)) advance();
+      else if (phase === 2 && pull > 0.66) advance();
+      else if (phase === 3 && shared > 0.52) advance();
+      else if (phase === 3) shared = 0;
       held = false;
     },
     tick(dt, t) {
       full.visible = phase < 3;
-      full.rotation.z = phase === 1 ? Math.sin(t * 9) * 0.034 : 0;
+      full.rotation.z = damp(full.rotation.z, phase === 1 ? Math.sin(t * 9) * 0.034 : twist, dt);
+      full.scale.set(1 + pull * 0.28, 1 - pull * 0.15, 1);
+      if (!held) {
+        pull = damp(pull, 0, dt, 7);
+        twist = damp(twist, 0, dt, 7);
+      }
       halves.forEach((m, i) => {
         m.visible = phase >= 3;
         m.position.x = damp(m.position.x, i ? 0.59 + shared * 1.02 : -0.6, dt);
         m.position.y = damp(m.position.y, i ? -0.36 + shared * 0.34 : -0.35, dt);
-        m.rotation.z = i ? -0.15 : 0.15;
+        m.rotation.z = i ? -0.15 + shared * 0.34 : 0.15;
+        m.rotation.y = i ? shared * 0.48 : -0.14;
       });
       sticks.forEach((m, i) => {
         const sign = i ? 1 : -1;
