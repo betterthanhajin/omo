@@ -10,7 +10,10 @@
     "test": "playwright test",
     "post": "node scripts/new-post.mjs",
     "editor:admin": "node scripts/editor-admin.mjs",
-    "guestbook:admin": "node scripts/guestbook-admin.mjs"
+    "guestbook:admin": "node scripts/guestbook-admin.mjs",
+    "prebuild": "node capsule/build.cjs",
+    "predev": "node capsule/build.cjs",
+    "test:capsule": "node --test capsule/tools/*.test.cjs"
   },
   "dependencies": {
     "@vercel/blob": "3.0.1",
@@ -23,6 +26,7 @@
     "react-responsive": "^10.0.0",
     "sharp": "^0.35.6",
     "styled-components": "^6.1.15",
+    "three": "0.180.0",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
@@ -31,6 +35,7 @@
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",
+    "esbuild": "0.27.3",
     "eslint": "^8",
     "eslint-config-next": "15.5.31",
     "postcss": "^8.5.35",

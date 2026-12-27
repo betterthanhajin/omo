@@ -15,10 +15,12 @@ test("topic folders group by the first tag and keep untagged articles", () => {
   ]);
 });
 
-test("home opens the studio, and a collapsed folder can reopen after reading", async ({
+test("home links to the studio, and a collapsed folder can reopen after reading", async ({
   page,
 }) => {
   await page.goto("/");
+  await expect(page.locator("h1")).toHaveText("뭐가 나올까?");
+  await page.getByRole("link", { name: "작업 노트" }).click();
   await expect(page).toHaveURL(/\/board$/);
   await expect(page.getByRole("heading", { name: /작업 노트/ })).toBeVisible();
   const scene = page.getByRole("img", { name: /고양이/ });
@@ -128,8 +130,10 @@ test("whitespace-only tags leave matching results in the live count", async ({
   await expect(page.locator("h1[aria-live=polite]")).toContainText("검색 결과");
 });
 
-test("home sends a usable redirect before JavaScript runs", async ({ request }) => {
+test("home serves the capsule machine and a direct board link without a redirect", async ({ request }) => {
   const response = await request.get("/", { maxRedirects: 0 });
-  expect(response.status()).toBe(307);
-  expect(response.headers().location).toBe("/board");
+  expect(response.status()).toBe(200);
+  const html = await response.text();
+  expect(html).toContain('href="/board"');
+  expect(html).toContain('id="spin"');
 });

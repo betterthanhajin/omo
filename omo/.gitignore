@@ -41,3 +41,6 @@ next-env.d.ts
 
 # Local guestbook data
 /.data/
+
+# Built from capsule/src for dev and production
+/public/capsule/
