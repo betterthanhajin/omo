@@ -36,3 +36,8 @@ yarn-error.log*
 next-env.d.ts
 
 .DS_Store
+/test-results/
+/playwright-report/
+
+# Local guestbook data
+/.data/

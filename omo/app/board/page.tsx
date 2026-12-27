@@ -1,72 +1,21 @@
-"use client";
-import { OmoHeader } from "@/components/omo-header";
-import React, { useState, useCallback, useMemo } from "react";
-import dynamic from "next/dynamic";
-import { useMediaQuery } from "react-responsive";
-import { motion, AnimatePresence } from "framer-motion";
-import { omoState } from "@/lib/state/omo-state";
+import { unstable_noStore as noStore } from "next/cache";
+import { CatalogUnavailable } from "@/components/catalog-unavailable";
+import { OmoBoard } from "@/components/omo-board";
+import { publishedPosts } from "@/lib/posts";
+import { readerCatalog } from "@/lib/editor/store";
 
-export default function Page() {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isRandomEnabled, setIsRandomEnabled] = useState(true);
-  const [isDarkMode, setIsDarkMode] = useState(false);
-  let newIndex = 0;
-  const CurrentComponent = useMemo(
-    () => omoState.currentComponents[currentIndex],
-    [currentIndex]
-  );
-
-  const pageVariants = {
-    initial: { opacity: 0, x: "-100%" },
-    in: { opacity: 1, x: 0 },
-    out: { opacity: 0, x: "100%" },
-  };
-
-  const pageTransition = {
-    type: "tween",
-    ease: "anticipate",
-    duration: 0.5,
-  };
-
-  const handleSwitchToggle = useCallback((isEnabled: boolean) => {
-    setIsRandomEnabled(isEnabled);
-    if (isEnabled) {
-      setCurrentIndex((prev) => (prev + 1) % omoState.currentComponents.length);
-    }
-  }, []);
-
-  const toggleTheme = () => {
-    setIsDarkMode((prevMode) => !prevMode);
-  };
-
-  return (
-    <>
-      <OmoHeader
-        handleSwitchToggle={handleSwitchToggle}
-        conceptName="블로그"
-        isRandomEnabled={isRandomEnabled}
-        isDarkMode={isDarkMode}
-        toggleTheme={toggleTheme}
-      />
-      <main
-        className={`min-h-screen flex-grow w-full h-full overflow-y-scroll scrollbar-none ${
-          isDarkMode ? "dark" : "light"
-        }`}
-      >
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentIndex}
-            initial="initial"
-            animate="in"
-            exit="out"
-            variants={pageVariants}
-            transition={pageTransition}
-            className="w-full h-full"
-          >
-            <CurrentComponent />
-          </motion.div>
-        </AnimatePresence>
-      </main>
-    </>
-  );
+export default async function BoardPage() {
+  publishedPosts(); // Keep build-time validation of the Markdown sources.
+  noStore();
+  const catalog = await readerCatalog().catch(() => null);
+  if (!catalog) return <CatalogUnavailable />;
+  const posts = catalog.map(({ index, title, tags, author, date, text }) => ({
+    index,
+    title,
+    tags,
+    author,
+    date,
+    text,
+  }));
+  return <OmoBoard posts={posts} />;
 }

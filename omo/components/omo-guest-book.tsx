@@ -1,292 +1,317 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import BrickBackground from "./brick-background";
+import { useEffect, useRef, useState } from "react";
+import { GripHorizontal, Plus, Trash2, Pencil } from "lucide-react";
+import {
+  MAX_LENGTH,
+  type Change,
+  type Note,
+  type View,
+} from "@/lib/guestbook/model";
+import {
+  loadNotes,
+  messageFor,
+  rememberOrder,
+  saveNote,
+} from "@/lib/guestbook/client";
+import { NoteIcon } from "./studio/art";
+import { RoomIcon } from "./studio/room-icon";
+import s from "./studio/guestbook.module.css";
 
-// 진짜 벽돌 같은 배경을 위한 컴포넌트
-const BrickWall = () => {
-  // 벽돌 색상 정의 - 더 벽돌스러운 색상으로 변경
-  const brickColors = [
-    "#c1272d", // 벽돌색 1
-    "#d4574c", // 벽돌색 2
-    "#b55b52", // 벽돌색 3
-    "#a74b45", // 벽돌색 4
-    "#9e4238", // 벽돌색 5
-    "#8d3e2f", // 벽돌색 6
-  ];
-
-  const [brickColor, setbrickColor] = useState(brickColors[0]);
-
-  // 모르타르(벽돌 사이 시멘트) 색상
-  const mortarColor = "#e8e8e0";
+export default function OmoGuestbook() {
+  const [view, setView] = useState<View>();
+  const [editing, setEditing] = useState<Note>();
+  const [removing, setRemoving] = useState<number>();
+  const [draft, setDraft] = useState("");
+  const operation = useRef<string>();
+  const [target, setTarget] = useState<number>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [attempt, retry] = useState(0);
+  const items = view?.notes ?? [];
 
   useEffect(() => {
-    // 랜덤 색상 선택
-    const colorIndex = Math.floor(Math.random() * brickColors.length);
-    setbrickColor(brickColors[colorIndex]);
-  }, []);
+    const controller = new AbortController();
+    setError("");
+    loadNotes(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setView(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setError(
+            "메모를 불러오지 못했어요. 연결과 브라우저 저장 설정을 확인해 주세요."
+          );
+      });
+    return () => controller.abort();
+  }, [attempt]);
 
+  async function save(change: Change) {
+    if (!view || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      setView(await saveNote(view.mode, change));
+      if (change.method === "POST") setDraft("");
+      setEditing(undefined);
+      setRemoving(undefined);
+    } catch (reason) {
+      setError(messageFor(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function move(from: number, to: number) {
+    if (!view || from === to || to < 0 || to >= items.length) return;
+    const ordered = [...items];
+    const [moved] = ordered.splice(from, 1);
+    ordered.splice(to, 0, moved);
+    setView({ ...view, notes: ordered });
+    try {
+      rememberOrder(view.mode, ordered);
+    } catch {
+      setError("순서를 저장하지 못했어요. 이 화면에서만 바뀐 순서로 보여요.");
+    }
+  }
+  function targetAt({ clientX, clientY }: React.PointerEvent) {
+    const note = document
+      .elementFromPoint(clientX, clientY)
+      ?.closest<HTMLElement>("[data-note]");
+    return note ? Number(note.dataset.note) : undefined;
+  }
+
+  const composing = busy || !!editing || !!removing;
   return (
-    <div className="absolute inset-0 -z-10 overflow-hidden">
-      {/* 벽돌 패턴 백그라운드 */}
-      <div
-        className="w-full h-full"
-        style={{
-          backgroundColor: mortarColor,
-          backgroundImage: `
-            repeating-linear-gradient(
-              to right,
-              transparent,
-              transparent 60px,
-              ${mortarColor} 60px,
-              ${mortarColor} 64px
-            ),
-            repeating-linear-gradient(
-              to bottom,
-              transparent,
-              transparent 25px,
-              ${mortarColor} 25px,
-              ${mortarColor} 29px
-            )
-          `,
-          position: "relative",
+    <>
+      <form
+        className={s.create}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!composing && draft.trim()) {
+            operation.current ??= crypto.randomUUID?.();
+            void save({
+              method: "POST",
+              content: draft.trim(),
+              operation: operation.current,
+            });
+          }
         }}
       >
-        {/* 개별 벽돌 생성 */}
-        {Array.from({ length: 80 }).map((_, index) => {
-          // 행과 열 계산
-          const row = Math.floor(index / 10);
-          const col = index % 10;
-
-          // 각 행이 오프셋되도록 설정 (벽돌 패턴)
-          const offsetX = row % 2 === 0 ? 0 : 30;
-
-          // 벽돌에 텍스처 효과 추가
-          const textureGradient = `
-            linear-gradient(
-              to bottom right,
-              rgba(255, 255, 255, 0.05) 0%,
-              rgba(0, 0, 0, 0.05) 20%,
-              rgba(0, 0, 0, 0.1) 60%,
-              rgba(0, 0, 0, 0.2) 100%
-            ),
-            ${brickColor}
-          `;
-
+        <input
+          aria-label="새 메모"
+          aria-describedby="guestbook-notice"
+          placeholder="새 메모 작성하기..."
+          disabled={!view || composing}
+          maxLength={MAX_LENGTH}
+          value={draft}
+          onChange={(event) => {
+            operation.current = undefined;
+            setDraft(event.target.value);
+          }}
+        />
+        <button
+          aria-label="메모 추가"
+          disabled={!view || composing || !draft.trim()}
+        >
+          <Plus size={20} aria-hidden />
+          {busy && !editing && !removing ? "저장 중" : "추가"}
+        </button>
+      </form>
+      <p className={s.hint} id="guestbook-notice">
+        {view?.mode === "shared"
+          ? "모든 방문자에게 공개돼요. 작성한 브라우저에서만 수정하거나 삭제할 수 있어요."
+          : view
+            ? "이 브라우저에만 저장돼요. 다른 방문자에게는 보이지 않아요."
+            : error
+              ? ""
+              : "메모를 불러오고 있어요."}
+        {draft.length > 0 && (
+          <span>
+            {draft.length}/{MAX_LENGTH}
+          </span>
+        )}
+      </p>
+      {error && (
+        <div role="alert" className={s.warning}>
+          {error}
+          {!view && (
+            <button onClick={() => retry(attempt + 1)}>다시 불러오기</button>
+          )}
+        </div>
+      )}
+      {view && !items.length && (
+        <div className={s.empty}>
+          <RoomIcon href="/guestbook" />
+          <strong>아직 메모가 없어요.</strong>
+          <p>첫 메모를 남겨 보세요.</p>
+        </div>
+      )}
+      <ol className={s.notes} aria-busy={busy}>
+        {items.map((note, index) => {
+          const { id, version, mine, content } = note;
           return (
-            <div
-              key={`brick-${row}-${col}`}
-              style={{
-                position: "absolute",
-                left: `${col * 120 + offsetX}px`,
-                top: `${row * 29}px`,
-                width: "60px",
-                height: "25px",
-                backgroundColor: brickColor,
-                backgroundImage: textureGradient,
-                boxShadow: "inset 0 1px 3px rgba(0,0,0,0.2)",
-                borderRadius: "1px",
-              }}
-            />
+            <li
+              key={id}
+              data-note={index}
+              data-active={target === index}
+              data-color={(id - 1) % 4}
+            >
+              <div className={s.top}>
+                <NoteIcon index={id - 1} />
+                <span>{String(id).padStart(2, "0")}</span>
+                <button
+                  type="button"
+                  disabled={busy || Boolean(editing)}
+                  aria-label={id + "번 메모 이동"}
+                  title="끌거나 방향키로 순서를 바꿔요"
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    setTarget(index);
+                  }}
+                  onPointerMove={(e) => {
+                    if (e.currentTarget.hasPointerCapture(e.pointerId))
+                      setTarget(targetAt(e));
+                  }}
+                  onPointerUp={(e) => {
+                    move(index, targetAt(e) ?? index);
+                    setTarget(undefined);
+                  }}
+                  onPointerCancel={() => setTarget(undefined)}
+                  onKeyDown={(e) => {
+                    const columns = getComputedStyle(
+                      e.currentTarget.closest("ol")!
+                    ).gridTemplateColumns.split(" ").length;
+                    const steps: Record<string, number> = {
+                      ArrowLeft: -1,
+                      ArrowRight: 1,
+                      ArrowUp: -columns,
+                      ArrowDown: columns,
+                    };
+                    if (steps[e.key]) {
+                      e.preventDefault();
+                      move(index, index + steps[e.key]);
+                    }
+                  }}
+                >
+                  <GripHorizontal size={19} aria-hidden />
+                </button>
+              </div>
+
+              {editing?.id === id ? (
+                <>
+                  <textarea
+                    autoFocus
+                    aria-label="메모 편집"
+                    value={editing.content}
+                    maxLength={MAX_LENGTH}
+                    disabled={busy}
+                    onChange={(event) =>
+                      setEditing({ ...editing, content: event.target.value })
+                    }
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Escape" &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        setEditing(undefined);
+                        setError("");
+                      }
+                    }}
+                  />
+                  <div className={s.actions}>
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        setEditing(undefined);
+                        setError("");
+                      }}
+                    >
+                      취소
+                    </button>
+                    <button
+                      aria-label="수정 저장"
+                      disabled={busy || !editing.content.trim()}
+                      onClick={() =>
+                        save({
+                          method: "PATCH",
+                          id,
+                          version,
+                          content: editing.content.trim(),
+                        })
+                      }
+                    >
+                      저장
+                    </button>
+                  </div>
+                </>
+              ) : mine ? (
+                <>
+                  <button
+                    className={s.text}
+                    title="눌러서 수정하기"
+                    disabled={composing}
+                    onClick={() => {
+                      setError("");
+                      setEditing(note);
+                    }}
+                  >
+                    {content}
+                  </button>
+                  <div className={s.actions}>
+                    {removing === id ? (
+                      <>
+                        <button
+                          disabled={busy}
+                          onClick={() => {
+                            setRemoving(undefined);
+                            setError("");
+                          }}
+                        >
+                          취소
+                        </button>
+                        <button
+                          aria-label="삭제 확인"
+                          disabled={busy}
+                          onClick={() =>
+                            save({ method: "DELETE", id, version })
+                          }
+                        >
+                          삭제
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          aria-label="메모 수정"
+                          disabled={composing}
+                          onClick={() => {
+                            setError("");
+                            setEditing(note);
+                          }}
+                        >
+                          <Pencil size={15} aria-hidden />
+                        </button>
+                        <button
+                          aria-label="메모 삭제"
+                          disabled={composing}
+                          onClick={() => {
+                            setError("");
+                            setRemoving(id);
+                          }}
+                        >
+                          <Trash2 size={15} aria-hidden />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <p className={s.text}>{content}</p>
+              )}
+            </li>
           );
         })}
-      </div>
-    </div>
+      </ol>
+    </>
   );
-};
-
-interface PostData {
-  id: string;
-  content: string;
-  backgroundColor?: string;
-  textColor?: string;
-  rotation?: number;
 }
-
-const PostIt = ({
-  id,
-  content,
-  updateContent,
-  rotation = 0,
-}: {
-  id: string;
-  content: string;
-  updateContent: (id: string, newContent: string) => void;
-  rotation?: number;
-}) => {
-  const [isEditing, setIsEditing] = useState(false);
-  const [text, setText] = useState(content);
-
-  const handleClick = () => {
-    setIsEditing(true);
-  };
-
-  const handleBlur = () => {
-    setIsEditing(false);
-    updateContent(id, text);
-  };
-
-  // 포스트잇 색상 배열
-  const postItColors = [
-    {
-      bg: "linear-gradient(135deg, #fff9c4 0%, #fff59d 100%)",
-      shadow: "rgba(0,0,0,0.15)",
-    },
-    {
-      bg: "linear-gradient(135deg, #ffccbc 0%, #ffab91 100%)",
-      shadow: "rgba(0,0,0,0.15)",
-    },
-    {
-      bg: "linear-gradient(135deg, #c8e6c9 0%, #a5d6a7 100%)",
-      shadow: "rgba(0,0,0,0.15)",
-    },
-    {
-      bg: "linear-gradient(135deg, #bbdefb 0%, #90caf9 100%)",
-      shadow: "rgba(0,0,0,0.15)",
-    },
-    {
-      bg: "linear-gradient(135deg, #e1bee7 0%, #ce93d8 100%)",
-      shadow: "rgba(0,0,0,0.15)",
-    },
-  ];
-
-  // ID를 기반으로 일관된 색상 선택
-  const colorIndex = parseInt(id.replace("postit-", "")) % postItColors.length;
-  const postItColor = postItColors[colorIndex];
-
-  return (
-    <motion.div
-      whileHover={{ scale: 1.05, rotate: rotation + 2 }}
-      whileTap={{ scale: 0.95 }}
-      initial={{ rotate: rotation }}
-      className="h-48 p-4 m-2 shadow-md rounded-sm cursor-move"
-      style={{
-        boxShadow: `3px 3px 8px ${postItColor.shadow}`,
-        background: postItColor.bg,
-        transformOrigin: "center",
-      }}
-      onClick={handleClick}
-      drag
-      dragConstraints={{ left: -50, right: 50, top: -50, bottom: 50 }}
-    >
-      {isEditing ? (
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={handleBlur}
-          className="w-full h-full bg-transparent resize-none focus:outline-none font-handwriting text-gray-800"
-          style={{
-            lineHeight: "1.5",
-            fontSize: "16px",
-          }}
-          autoFocus
-        />
-      ) : (
-        <p
-          className="font-handwriting text-gray-800 break-words overflow-hidden"
-          style={{
-            lineHeight: "1.5",
-            fontSize: "16px",
-          }}
-        >
-          {content}
-        </p>
-      )}
-      <div className="absolute bottom-2 right-2 w-6 h-6 bg-gray-200 bg-opacity-40 rounded-full cursor-grabbing"></div>
-    </motion.div>
-  );
-};
-
-const PostItBoard = () => {
-  const [postIts, setPostIts] = useState<PostData[]>([
-    { id: "postit-1", content: "첫 번째 메모", rotation: -2 },
-    { id: "postit-2", content: "두 번째 메모", rotation: 1 },
-    { id: "postit-3", content: "세 번째 메모", rotation: -1 },
-    { id: "postit-4", content: "네 번째 메모", rotation: 2 },
-    { id: "postit-5", content: "다섯번째 메모", rotation: -3 },
-    { id: "postit-6", content: "여섯번째 메모", rotation: 0 },
-    { id: "postit-7", content: "일곱번째 메모", rotation: -1 },
-    { id: "postit-8", content: "여덟번째 메모", rotation: 1 },
-    { id: "postit-9", content: "아홉번째 메모", rotation: -3 },
-    { id: "postit-10", content: "열번째 메모", rotation: 0 },
-    { id: "postit-11", content: "열한번째 메모", rotation: -1 },
-    { id: "postit-12", content: "열두번째 메모", rotation: 1 },
-  ]);
-
-  const [newPostContent, setNewPostContent] = useState("");
-
-  const updateContent = (id: string, newContent: string) => {
-    setPostIts(
-      postIts.map((postIt) =>
-        postIt.id === id ? { ...postIt, content: newContent } : postIt
-      )
-    );
-  };
-
-  const addNewPost = () => {
-    if (newPostContent.trim() !== "") {
-      const newId = `postit-${postIts.length + 1}`;
-      const newRotation = Math.floor(Math.random() * 6) - 3; // -3부터 3까지의 랜덤 회전
-      setPostIts([
-        ...postIts,
-        {
-          id: newId,
-          content: newPostContent,
-          rotation: newRotation,
-        },
-      ]);
-      setNewPostContent("");
-    }
-  };
-
-  return (
-    <div className="relative min-h-screen mt-14">
-      {/* 컬러풀한 벽돌 배경 */}
-      <BrickWall />
-
-      {/* 새 포스트잇 추가 폼 */}
-      <div className="sticky top-0 z-10 p-4 bg-white bg-opacity-80 backdrop-blur-md shadow-md">
-        <h2 className="text-xl font-bold mb-2 text-gray-800">방명록</h2>
-        <div className="flex">
-          <input
-            type="text"
-            value={newPostContent}
-            onChange={(e) => setNewPostContent(e.target.value)}
-            placeholder="새 메모 작성하기..."
-            className="flex-grow p-2 border rounded-l focus:outline-none focus:ring-2 focus:ring-blue-300"
-          />
-          <button
-            onClick={addNewPost}
-            className="bg-blue-500 text-white px-4 py-2 rounded-r hover:bg-blue-600 transition"
-          >
-            추가
-          </button>
-        </div>
-      </div>
-
-      {/* 포스트잇 그리드 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4">
-        {postIts.map((postIt) => (
-          <PostIt
-            key={postIt.id}
-            id={postIt.id}
-            content={postIt.content}
-            updateContent={updateContent}
-            rotation={postIt.rotation}
-          />
-        ))}
-      </div>
-    </div>
-  );
-};
-
-const OmoGuestbook = () => {
-  return (
-    <section className="w-full min-h-screen overflow-hidden relative">
-      <BrickBackground />
-      <PostItBoard />
-    </section>
-  );
-};
-
-export default OmoGuestbook;

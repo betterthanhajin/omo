@@ -1,243 +1,247 @@
-import { useState, useEffect, useRef } from "react";
-import Image from "next/image";
-import omoArrow from "@/public/omo-arrow.svg";
-import omoArrowWhite from "@/public/arrow-white.svg";
-import omoSearch from "@/public/omo-search.svg";
-import { useRouter } from "next/navigation";
-import { Book, BookHeart, Calendar, MessageCircle, Eye } from "lucide-react";
-import { omoState } from "@/lib/state/omo-state";
+"use client";
 
-interface OmoBoard {
-  index?: string;
-  title: string;
-  contents: string;
-  // 게시판을 위한 추가 필드들 (실제 데이터에 맞게 조정 필요)
-  date?: string;
-  author?: string;
-  views?: number;
-  comments?: number;
-}
+import { useRef } from "react";
+import Link from "next/link";
+import { EmptyNotes } from "./studio/empty-notes";
+import { useSearchParams } from "next/navigation";
+import {
+  Bookmark,
+  ChevronRight,
+  ChevronLeft,
+  CircleX,
+  LayoutList,
+  List,
+  Search,
+} from "lucide-react";
+import { boardHref, boardState, normalize, type BoardState } from "@/lib/board";
+import type { PostSummary } from "@/lib/posts";
+import { OmoHeader } from "./omo-header";
+import { Directory } from "./studio/directory";
+import { useBookmarks } from "./studio/storage";
+import s from "./studio/studio.module.css";
 
-interface OmoBoardProps {
-  overFlow: boolean;
-}
+const PAGE_SIZE = 4;
 
-export function OmoBoard(overFlow: OmoBoardProps) {
-  const [boardData, setBoardData] = useState<OmoBoard[]>([]);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-  const [viewMode, setViewMode] = useState<"card" | "list">("card"); // 기본값을 리스트 모드로 설정
-  const boardRef = useRef<HTMLDivElement>(null);
-  const router = useRouter();
-
-  // 초기 데이터 로드
-  useEffect(() => {
-    const enhancedData = omoState.omoDummyData.map((item, index) => ({
-      ...item,
-      date: new Date(Date.now() - index * 86400000).toLocaleDateString(),
-      author: `사용자${index + 1}`,
-      views: Math.floor(Math.random() * 100) + 10,
-      comments: Math.floor(Math.random() * 20),
-    }));
-    setBoardData(enhancedData);
-  }, []);
-
-
-  const filteredData = searchTerm.trim() ? 
-    boardData.filter(
-      (item) =>
-        item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        item.contents.toLowerCase().includes(searchTerm.toLowerCase())
-    ) : boardData;
-
-  // 오버플로우 처리
-  useEffect(() => {
-    if (overFlow.overFlow) {
-      if (boardRef.current) boardRef.current.style.display = "block";
-    } else {
-      if (boardRef.current) boardRef.current.style.display = "none";
+function Results({
+  state,
+  posts,
+}: {
+  state: BoardState;
+  posts: PostSummary[];
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const { tag, query, view, panel } = state;
+  const saved = panel === "saved";
+  const term = normalize(query);
+  const activeTag = normalize(tag);
+  const tags = new Map<string, string>();
+  for (const post of posts)
+    for (const label of post.tags) {
+      if (!tags.has(normalize(label))) tags.set(normalize(label), label);
     }
-  }, [overFlow]);
+  const filtered = posts.filter((post) => {
+    const labels = post.tags.map(normalize);
+    if (activeTag && !labels.includes(activeTag)) return false;
+    if (term.startsWith("#")) return labels.includes(term.slice(1).trim());
+    return (
+      normalize(post.title).includes(term) ||
+      normalize(post.text).includes(term) ||
+      labels.some((label) => label.includes(term))
+    );
+  });
+  const count = Math.ceil(filtered.length / PAGE_SIZE);
+  const page = Math.min(state.page, count || 1);
+  const offset = (page - 1) * PAGE_SIZE;
+  const displayed = saved
+    ? filtered
+    : filtered.slice(offset, offset + PAGE_SIZE);
 
-  const handleItemClick = (index: number) => {
-    setHoverIndex(index);
-    router.push(`../omo-board-detail?index=${index}`);
-  };
-
-  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-  setSearchTerm(e.target.value);
-  };
-
-  // 카드 뷰 렌더링
-  const renderCardView = () => (
-    <div className="grid grid-cols-1 lg:grid-cols-4 md:grid-cols-3 sm:grid-cols-2 gap-4 p-2">
-      {filteredData.map((item, index) => (
-        <div
-          key={index}
-          className="bg-white rounded-lg shadow border border-gray-200 overflow-hidden hover:shadow-lg transition-all duration-300"
-          onMouseOver={() => setHoverIndex(index)}
-          onMouseLeave={() => setHoverIndex(null)}
-          onClick={() => handleItemClick(index)}
-        >
-          <div className="p-4 flex flex-col h-full">
-            <div className="flex-grow">
-              <h3 className="text-[#645555] font-semibold mb-2 text-lg">
-                {item.title}
-              </h3>
-              <p className="text-gray-600 text-sm mb-4">
-                {item.contents.length > 100
-                  ? item.contents.slice(0, 100) + "..."
-                  : item.contents}
-              </p>
-            </div>
-            <div className="flex justify-between items-center text-xs text-gray-500 mt-2 pt-2 border-t border-gray-100">
-              <div className="flex items-center gap-1">
-                <span>{item.author}</span>
-                <span>•</span>
-                <span className="flex items-center gap-1">
-                  <Calendar size={12} />
-                  {item.date}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="flex items-center gap-1">
-                  <Eye size={12} />
-                  {item.views}
-                </span>
-                <span className="flex items-center gap-1">
-                  <MessageCircle size={12} />
-                  {item.comments}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-
-  // 리스트 뷰 렌더링
-  const renderListView = () => (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse">
-        <thead>
-          <tr className="bg-gray-50 border-y border-gray-200">
-            <th className="px-4 py-3 text-left font-medium text-gray-600 w-12">
-              #
-            </th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600">
-              제목
-            </th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 w-24">
-              작성자
-            </th>
-            <th className="px-4 py-3 text-left font-medium text-gray-600 w-28">
-              날짜
-            </th>
-            <th className="px-4 py-3 text-center font-medium text-gray-600 w-16">
-              조회
-            </th>
-            <th className="px-4 py-3 text-center font-medium text-gray-600 w-16">
-              댓글
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {filteredData.map((item, index) => (
-            <tr
-              key={index}
-              className="border-b border-gray-200 hover:bg-gray-50 cursor-pointer transition-colors duration-150"
-              onClick={() => handleItemClick(index)}
-            >
-              <td className="px-4 py-3 text-gray-500">{index + 1}</td>
-              <td className="px-4 py-3 font-medium">{item.title}</td>
-              <td className="px-4 py-3 text-gray-600 text-sm">{item.author}</td>
-              <td className="px-4 py-3 text-gray-600 text-sm">{item.date}</td>
-              <td className="px-4 py-3 text-gray-600 text-sm text-center">
-                {item.views}
-              </td>
-              <td className="px-4 py-3 text-gray-600 text-sm text-center">
-                {item.comments}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-
+  function update(changes: Partial<BoardState>) {
+    window.history.replaceState(
+      null,
+      "",
+      boardHref({ ...state, page: 1, ...changes })
+    );
+  }
   return (
-    <div
-      ref={boardRef}
-      className="w-full h-full bg-white rounded-lg shadow-sm p-4 mt-14"
-    >
-      <div className="pb-4 mb-4">
-        <h2 className="text-[#645555] font-bold text-xl p-2 flex items-center gap-2">
-          <BookHeart className="text-[#ff9999]" />
-          <span>OMO - 게시판</span>
-        </h2>
-      </div>
-
-      <div className="flex items-center justify-between mb-4 px-2">
-        <div className="flex gap-2">
-          <button
-            className={`px-3 py-1 rounded-md text-sm font-medium ${
-              viewMode === "list"
-                ? "bg-[#ffdada] text-[#645555]"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            }`}
-            onClick={() => setViewMode("list")}
-          >
-            리스트 보기
-          </button>
-          <button
-            className={`px-3 py-1 rounded-md text-sm font-medium ${
-              viewMode === "card"
-                ? "bg-[#ffdada] text-[#645555]"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            }`}
-            onClick={() => setViewMode("card")}
-          >
-            카드 보기
-          </button>
-        </div>
-
-        <div className="relative w-64">
-          <input
-            type="text"
-            className="w-full p-2 pl-9 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#ff9999] focus:border-[#ff9999]"
-            placeholder="검색..."
-            onChange={handleSearch}
-          />
-          <div className="absolute left-3 top-1/2 transform -translate-y-1/2">
-            <Image src={omoSearch} alt="omo search" width="16" height="16" />
+    <div className={s.results}>
+      {!saved && (
+        <>
+          <div className={s.search}>
+            <Search size={20} />
+            <input
+              ref={input}
+              type="search"
+              aria-label="게시글 검색"
+              placeholder="제목, 본문, 태그로 검색"
+              value={query}
+              onChange={(e) => update({ query: e.target.value })}
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="검색어 지우기"
+                onClick={() => {
+                  update({ query: "" });
+                  input.current?.focus();
+                }}
+              >
+                <CircleX aria-hidden size={18} />
+              </button>
+            )}
+            <Link href="/board" aria-label="검색 닫기">
+              닫기
+            </Link>
           </div>
+          <div className={s.filters} role="group" aria-label="태그 필터">
+            {["", ...Array.from(tags.values())].map((label) => {
+              const selected = normalize(label) === activeTag;
+              return (
+                <button
+                  key={label}
+                  aria-pressed={selected}
+                  onClick={() => update({ tag: selected ? "" : label })}
+                >
+                  {label ? "#" + label : "전체"}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+      <div className={s.titleRow}>
+        <h1 aria-live="polite" aria-atomic="true">
+          {saved ? "저장한 글" : "검색 결과"}
+          <sup>{filtered.length}</sup>
+        </h1>
+        {saved ? (
+          <Link href="/board">전체 글 보기</Link>
+        ) : (
+          <button
+            onClick={() =>
+              update({ page, view: view === "card" ? "list" : "card" })
+            }
+          >
+            {view === "card" ? (
+              <>
+                <List aria-hidden size={16} />
+                리스트 보기
+              </>
+            ) : (
+              <>
+                <LayoutList aria-hidden size={16} />
+                카드 보기
+              </>
+            )}
+          </button>
+        )}
+      </div>
+      {!displayed.length && <EmptyNotes saved={saved} />}
+      <ul className={s.matches}>
+        {displayed.map((post) => (
+          <li key={post.index}>
+            <Link href={boardHref({ ...state, page }, post.index)}>
+              <div>
+                <small>{post.tags.map((t) => "#" + t).join(" · ")}</small>
+                <h3>{post.title}</h3>
+                {view === "card" && !saved && <p>{post.text.slice(0, 160)}</p>}
+                {(post.author || post.date) && (
+                  <div className={s.byline}>
+                    {post.author}{" "}
+                    {post.date && <time dateTime={post.date}>{post.date}</time>}
+                  </div>
+                )}
+              </div>
+              <ChevronRight size={16} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {!saved && count > 1 && (
+        <div className={s.pages} role="navigation" aria-label="게시판 페이지">
+          <button
+            aria-label="이전 페이지"
+            disabled={page === 1}
+            onClick={() => update({ page: page - 1 })}
+          >
+            <ChevronLeft size={16} aria-hidden />
+          </button>
+          {Array.from({ length: count }, (_, i) => (
+            <button
+              key={i}
+              aria-current={page === i + 1 ? "page" : undefined}
+              onClick={() => update({ page: i + 1 })}
+            >
+              {i + 1}
+            </button>
+          ))}
+          <button
+            aria-label="다음 페이지"
+            disabled={page === count}
+            onClick={() => update({ page: page + 1 })}
+          >
+            <ChevronRight size={16} aria-hidden />
+          </button>
         </div>
-      </div>
-
-      {/* 뷰 모드에 따라 다른 레이아웃 렌더링 */}
-      {viewMode === "card" ? renderCardView() : renderListView()}
-
-      {/* 페이지네이션 */}
-      <div className="flex justify-center mt-6">
-        <nav className="flex items-center gap-1 bg-transparent">
-          <button className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 hover:bg-gray-100">
-            &laquo;
-          </button>
-          <button className="w-8 h-8 flex items-center justify-center rounded-md bg-[#ffdada] text-[#645555] font-medium">
-            1
-          </button>
-          <button className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 hover:bg-gray-100">
-            2
-          </button>
-          <button className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 hover:bg-gray-100">
-            3
-          </button>
-          <button className="w-8 h-8 flex items-center justify-center rounded-md border border-gray-300 hover:bg-gray-100">
-            &raquo;
-          </button>
-        </nav>
-      </div>
+      )}
     </div>
+  );
+}
+
+export function OmoBoard({ posts }: { posts: PostSummary[] }) {
+  const params = useSearchParams();
+  const state = boardState((key) => params.get(key));
+  const { saved } = useBookmarks();
+  const search = state.panel === "search";
+  const bookmarks = state.panel === "saved";
+  function switchPanel(panel: "search" | "saved") {
+    const active = panel === state.panel;
+    window.history.pushState(
+      null,
+      "",
+      active ? "/board" : "/board?" + panel + "=1"
+    );
+    if (!active && panel === "search")
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLInputElement>('input[type="search"]')
+          ?.focus()
+      );
+    window.scrollTo(0, 0);
+  }
+  return (
+    <main className={s.studio}>
+      <OmoHeader>
+        <button
+          aria-label="글 검색"
+          title="글 검색"
+          aria-pressed={search}
+          onClick={() => switchPanel("search")}
+        >
+          <Search size={22} />
+        </button>
+        <button
+          aria-label="저장한 글"
+          title="저장한 글"
+          aria-pressed={bookmarks}
+          onClick={() => switchPanel("saved")}
+        >
+          <Bookmark size={21} fill={bookmarks ? "currentColor" : "none"} />
+          {saved.size > 0 && !bookmarks && <i />}
+        </button>
+      </OmoHeader>
+      <div className={s.shell}>
+        {state.panel ? (
+          <Results
+            posts={
+              bookmarks ? posts.filter((post) => saved.has(post.index)) : posts
+            }
+            state={state}
+          />
+        ) : (
+          <Directory posts={posts} />
+        )}
+      </div>
+    </main>
   );
 }

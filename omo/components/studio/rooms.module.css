@@ -1,0 +1,244 @@
+.rooms.rooms {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding-bottom: 0;
+}
+.inner {
+  width: 100%;
+  max-width: var(--frame);
+  padding-inline: var(--pad);
+  margin-inline: auto;
+  padding-bottom: calc(48px + env(safe-area-inset-bottom));
+}
+.main {
+  background: var(--paper);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.banner {
+  margin-inline: calc(-1 * var(--pad));
+}
+.banner img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 240/68;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.switch {
+  display: grid;
+  position: relative;
+  place-items: center;
+  width: 48px;
+  height: 44px;
+  cursor: pointer;
+}
+.switch input {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.switch span {
+  background: var(--surface);
+  border: 2px solid var(--dim);
+  width: 34px;
+  height: 18px;
+  padding: 2px;
+}
+.switch span:before {
+  content: "";
+  display: block;
+  height: 10px;
+  width: 10px;
+  background: var(--dim);
+}
+.switch input:checked + span {
+  border-color: var(--accent);
+}
+.switch input:checked + span:before {
+  transform: translateX(16px);
+  background: var(--accent);
+}
+.switch input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+@media (min-width: 620px) {
+  .banner {
+    margin: 0;
+  }
+  .banner img {
+    aspect-ratio: auto;
+  }
+  .banner + div {
+    min-height: 78px;
+    margin-top: 0;
+  }
+}
+.banner + div h1 {
+  align-items: center;
+  gap: 10px;
+}
+.tabs {
+  display: none;
+}
+@media (min-width: 950px) {
+  .tabs {
+    display: flex;
+    align-items: center;
+    gap: clamp(14px, 2vw, 32px);
+  }
+  .tabs a {
+    position: relative;
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 7px;
+    color: var(--dim);
+    font-size: 15px;
+    font-weight: 590;
+    white-space: nowrap;
+  }
+  .tabs a svg {
+    width: 20px;
+    height: 20px;
+  }
+  .tabs a[aria-current],
+  .tabs a:hover {
+    color: var(--ink);
+  }
+  .tabs a[aria-current]:after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+}
+.drawer {
+  inset: 0 0 0 auto;
+  background: var(--paper);
+  color: var(--ink);
+  border-left: 1px solid var(--line);
+  height: 100%;
+  max-height: 100%;
+  width: min(360px, 90vw);
+  margin: 0 0 0 auto;
+  overscroll-behavior: contain;
+}
+.drawer::backdrop {
+  background: #08091bc7;
+}
+.drawer > div {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding-inline: 24px;
+}
+.tools,
+.drawer a {
+  display: flex;
+  align-items: center;
+}
+.tools {
+  min-height: 76px;
+  gap: 8px;
+  margin: 0 -10px;
+}
+.tools button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.tools strong {
+  flex: 1;
+  font-weight: 700;
+  font-size: 20px;
+}
+.mobileLinks a {
+  gap: 14px;
+  min-height: 66px;
+  border-top: 1px solid var(--line);
+  font-weight: 650;
+}
+.drawer a:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.drawer a[aria-current],
+.drawer a:hover,
+.tools button:hover,
+.tools button[aria-pressed="true"] {
+  color: var(--accent);
+}
+.drawer a > :last-child {
+  margin-left: auto;
+}
+.drawer a span {
+  font-size: 12px;
+}
+.horizon {
+  margin: auto -24px 0;
+  height: clamp(140px, 26vh, 226px);
+  background: url("../../public/studio-sky.png") center bottom / cover no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+@media (max-height: 560px) {
+  .horizon {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drawer[open] {
+    animation: enter 0.18s ease-out;
+  }
+  @keyframes enter {
+    from {
+      transform: translateX(40px);
+      opacity: 0;
+    }
+  }
+  .tabs a svg,
+  .drawer a svg:first-child {
+    transition: transform 0.15s ease-out;
+  }
+  .tabs a:hover svg,
+  .drawer a:hover svg:first-child {
+    transform: translateY(-2px);
+  }
+}
+.intro {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  min-height: 100%;
+  background: radial-gradient(
+    ellipse at center,
+    var(--surface),
+    var(--paper) 75%
+  );
+}
+.intro > a {
+  width: min(100%, 640px);
+  padding-block: 16px;
+}
+.intro span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  min-height: 48px;
+  padding-inline: 18px;
+  margin: 24px 0 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-weight: 650;
+}
