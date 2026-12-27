@@ -1,10 +1,10 @@
 import Guestbook from "@/components/omo-guest-book";
 import GuestbookAdmin from "@/components/guestbook-admin";
 
-export default function GuestbookPage({
+export default async function GuestbookPage({
   searchParams,
 }: {
-  searchParams: { admin?: string };
+  searchParams: Promise<{ admin?: string }>;
 }) {
-  return searchParams.admin === "1" ? <GuestbookAdmin /> : <Guestbook />;
+  return (await searchParams).admin === "1" ? <GuestbookAdmin /> : <Guestbook />;
 }

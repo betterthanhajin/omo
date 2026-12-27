@@ -9,9 +9,10 @@ import { boardHref, boardState } from "@/lib/board";
 import { CatalogUnavailable } from "@/components/catalog-unavailable";
 import { readerCatalog } from "@/lib/editor/store";
 
-type Props = { searchParams: Record<string, string | string[] | undefined> };
+type Params = Record<string, string | string[] | undefined>;
+type Props = { searchParams: Promise<Params> };
 
-const findPost = cache(async (index: Props["searchParams"]["index"]) => {
+const findPost = cache(async (index: Params["index"]) => {
   if (typeof index !== "string") return {};
   const posts = await readerCatalog(index).catch(() => null);
   if (!posts) return { unavailable: true };
@@ -24,17 +25,18 @@ const findPost = cache(async (index: Props["searchParams"]["index"]) => {
 });
 
 export async function generateMetadata({ searchParams }: Props) {
-  const { post } = await findPost(searchParams.index);
+  const { post } = await findPost((await searchParams).index);
   return post
     ? { title: post.title + " | OMO", description: post.text.slice(0, 160) }
     : { robots: { index: false } };
 }
 
 export default async function OmoBoardDetail({ searchParams }: Props) {
-  const { post, next, unavailable } = await findPost(searchParams.index);
+  const params = await searchParams;
+  const { post, next, unavailable } = await findPost(params.index);
   if (unavailable) return <CatalogUnavailable />;
   const state = boardState((key) => {
-    const value = searchParams[key];
+    const value = params[key];
     return (Array.isArray(value) ? value[0] : value) ?? null;
   });
   return (
