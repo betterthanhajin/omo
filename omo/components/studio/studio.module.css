@@ -288,7 +288,11 @@
   color: var(--dim);
   letter-spacing: 0.035em;
   margin-top: 26px;
-  gap: 22px;
+  gap: clamp(8px, 3vw, 22px);
+  flex-wrap: wrap;
+}
+.footer a + a {
+  margin-left: 0;
 }
 .footer a {
   margin-left: auto;

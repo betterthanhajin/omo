@@ -6,35 +6,33 @@ import { Wordmark, StudioScene } from "@/components/studio/art";
 import { SaveButton } from "@/components/studio/save-button";
 import s from "@/components/studio/studio.module.css";
 import { boardHref, boardState } from "@/lib/board";
-import { publishedPosts, readPost } from "@/lib/posts";
+import { CatalogUnavailable } from "@/components/catalog-unavailable";
+import { readerCatalog } from "@/lib/editor/store";
 
 type Props = { searchParams: Record<string, string | string[] | undefined> };
 
-const findPost = cache((index: Props["searchParams"]["index"]) => {
+const findPost = cache(async (index: Props["searchParams"]["index"]) => {
   if (typeof index !== "string") return {};
-  // Local work on another file must not break a published direct link.
-  try {
-    const posts = publishedPosts();
-    const pos = posts.findIndex((p) => p.index === index.normalize("NFC"));
-    if (pos < 0) return {};
-    return {
-      post: posts[pos],
-      next: posts.length > 1 ? posts[(pos + 1) % posts.length] : undefined,
-    };
-  } catch {
-    return { post: readPost(index) };
-  }
+  const posts = await readerCatalog(index).catch(() => null);
+  if (!posts) return { unavailable: true };
+  const pos = posts.findIndex((p) => p.index === index.normalize("NFC"));
+  if (pos < 0) return {};
+  return {
+    post: posts[pos],
+    next: posts.length > 1 ? posts[(pos + 1) % posts.length] : undefined,
+  };
 });
 
-export function generateMetadata({ searchParams }: Props) {
-  const { post } = findPost(searchParams.index);
+export async function generateMetadata({ searchParams }: Props) {
+  const { post } = await findPost(searchParams.index);
   return post
     ? { title: post.title + " | OMO", description: post.text.slice(0, 160) }
     : { robots: { index: false } };
 }
 
-export default function OmoBoardDetail({ searchParams }: Props) {
-  const { post, next } = findPost(searchParams.index);
+export default async function OmoBoardDetail({ searchParams }: Props) {
+  const { post, next, unavailable } = await findPost(searchParams.index);
+  if (unavailable) return <CatalogUnavailable />;
   const state = boardState((key) => {
     const value = searchParams[key];
     return (Array.isArray(value) ? value[0] : value) ?? null;
