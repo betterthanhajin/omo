@@ -1,8 +1,18 @@
-# OMO 오모시로이 블로그
+# OMO 캡슐 뽑기
 
-홈을 열면 창밖의 야경과 고양이가 있는 심야 작업실이 나옵니다. 폴더를 열어 글을 고르거나 상단 돋보기를 눌러 검색하세요. 글을 읽고 ‘목록’을 누르면 열어 둔 폴더나 검색 결과로 돌아갑니다.
+[OMO](https://omo-rho.vercel.app/)에서 노란 손잡이를 돌려 보세요. 캡슐이 열리면 ‘갖고 놀기’를 눌러 장난감을 만져 볼 수 있어요. 30개를 모두 뽑을 때까지 같은 장난감이 나오지 않아요.
 
-[모바일 첫 화면](docs/previews/night-mobile.png) · [데스크톱 첫 화면](docs/previews/night-desktop.png) · [글 읽기](docs/previews/night-reader.png) · [검색](docs/previews/search.png) · [저장한 글](docs/previews/saved.png)
+기다리지 않고 바로 놀고 싶다면 ‘장난감 도감’을 열어 보세요. 1번에 옥수수와 구름을 같이 먹이면 팝콘 소나기가 내려요. 28번은 상자에 붙은 테이프를 얼마나 빨리 뜯느냐에 따라 햄스터의 반응이 달라져요.
+
+뽑은 장난감과 찜한 목록은 지금 쓰는 브라우저에만 남습니다. 사이트 데이터를 지우면 기록도 사라져요. 3D 화면을 보려면 WebGL 2를 지원하는 브라우저가 필요합니다.
+
+## 작업 노트
+
+오른쪽 위 ‘작업 노트’를 누르면 창밖의 야경과 고양이가 있는 심야 작업실이 나옵니다. OMO 로고를 누르면 뽑기로 돌아갑니다.
+
+폴더를 열어 글을 고르거나 상단 돋보기를 눌러 검색하세요. 글을 읽고 ‘목록’을 누르면 열어 둔 폴더나 검색 결과로 돌아갑니다.
+
+[모바일 작업실](docs/previews/night-mobile.png) · [데스크톱 작업실](docs/previews/night-desktop.png) · [글 읽기](docs/previews/night-reader.png) · [검색](docs/previews/search.png) · [저장한 글](docs/previews/saved.png)
 
 [방명록](docs/previews/guestbook.png) · [캔 놀이터](docs/previews/game.png) · [로드맵](docs/previews/road-map.png) · [별빛 정원](docs/previews/space.png) · [메뉴](docs/previews/menu.png)
 
@@ -14,7 +24,8 @@
 
 | 주소 | 화면 |
 | --- | --- |
-| `/`, `/board` | 주제별 폴더를 열어 작업 노트를 읽습니다. |
+| `/` | 3D 캡슐을 뽑거나 도감에서 장난감을 골라 놉니다. |
+| `/board` | 주제별 폴더를 열어 작업 노트를 읽습니다. |
 | `/board?search=1` | 제목·본문·태그를 검색합니다. 검색어와 태그, 보기 방식, 페이지 번호가 주소에 남습니다. |
 | `/board?saved=1` | 이 브라우저에 저장한 글을 봅니다. |
 | `/omo-board-detail?index=5` | 글을 바로 열고 책갈피에 추가하거나 다음 글로 넘어갑니다. |
@@ -144,7 +155,7 @@ npm ci
 npm run dev
 ```
 
-브라우저에서 [localhost:3000](http://localhost:3000)을 여세요.
+브라우저에서 [localhost:3000](http://localhost:3000)을 여세요. 뽑기 소스는 `omo/capsule/src`에 있습니다. 개발 중 이 폴더를 수정하면 앱 폴더에서 `node capsule/build.cjs`를 실행한 뒤 브라우저를 새로 고치세요. 개발 서버를 시작하거나 운영 버전을 빌드할 때는 자동으로 실행됩니다.
 
 ## 테스트와 빌드
 
@@ -152,6 +163,7 @@ npm run dev
 
 ```sh
 npx playwright install chromium
+npm run test:capsule
 npm test
 npm run lint
 npm run build

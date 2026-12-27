@@ -1,11 +1,10 @@
 import Image from "next/image";
-import Link from "next/link";
 import studio from "@/public/studio.png";
 import styles from "./studio.module.css";
 
 export function Wordmark() {
   return (
-    <Link href="/board" aria-label="omo 홈" className={styles.logo}>
+    <a href="/" aria-label="omo 홈" className={styles.logo}>
       <svg
         aria-hidden="true"
         viewBox="0 0 74 24"
@@ -22,7 +21,7 @@ export function Wordmark() {
           d="M66 0h2v4h2v2h3v2h-3v2h-2v4h-2v-4h-2V8h-3V6h3V4h2z"
         />
       </svg>
-    </Link>
+    </a>
   );
 }
 

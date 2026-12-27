@@ -91,6 +91,8 @@ test("the chosen light theme follows navigation and reload", async ({
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await toggle.click();
   await page.getByRole("link", { name: "omo 홈" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("link", { name: "작업 노트" }).click();
   await page.reload();
   await expect(page.getByRole("main")).toHaveCSS("color-scheme", "light");
 });

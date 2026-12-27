@@ -1,3 +1,4 @@
+import { player } from "./play/player.js";
 import * as T from "three";
 import { toy } from "./studio.js";
 import { toys } from "./data.js";
@@ -41,7 +42,10 @@ export function gallery(renderer, light, dispenser, spin, drawHome, store, read)
     figure.rotation.x = 0.03;
     scene.add(figure);
   }
+  const play = player(renderer, light, paint);
+  $("#play-button").onclick = () => play.open(index);
   function paint() {
+    if ($("#play").open) return play.fit();
     if (!result.open) return;
     const host = $("#display");
     fit(host.clientWidth, host.clientHeight, Math.min(2, window.devicePixelRatio));
@@ -117,7 +121,6 @@ export function gallery(renderer, light, dispenser, spin, drawHome, store, read)
     $("#desc").textContent = toys[i].body;
     $("#badge").textContent = (prize ? "뽑기 성공!  " : "장난감 도감  ") + "No." + toys[i].id;
     $("#again span").textContent = prize ? "한 번 더 뽑기" : "도감으로";
-    $("#again svg").style.display = prize ? "block" : "none";
     status();
     model(i);
     $("#display").append(canvas);

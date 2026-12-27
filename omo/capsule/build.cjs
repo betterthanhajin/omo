@@ -23,7 +23,8 @@ function asset(file, contents) {
   const hash = createHash("sha256").update(contents).digest("hex").slice(0, 12);
   return "/capsule/" + file + "?v=" + hash;
 }
-const html = fs.readFileSync("capsule/src/index.html", "utf8")
+const html = fs
+  .readFileSync("capsule/src/index.html", "utf8")
   .replace("skin.css", asset("skin.css", fs.readFileSync("capsule/src/skin.css")))
   .replace("app.js", asset("app.js", outputFiles[0].contents));
 fs.writeFileSync(dest + "/index.html", html);

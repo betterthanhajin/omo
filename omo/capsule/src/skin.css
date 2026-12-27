@@ -225,8 +225,7 @@ canvas:active {
   padding: 3px 20px 0;
   gap: 10px;
 }
-#spin svg,
-#again svg {
+#spin svg {
   stroke-width: 2.7;
   width: 1.03em;
   height: 1.03em;
@@ -575,6 +574,106 @@ body[data-state="unsupported"] #shadow {
   margin: 0 clamp(10px, 4vw, 24px) 0 auto;
   text-decoration: none;
 }
-.notes:hover, .notes:focus-visible {
+.notes:hover,
+.notes:focus-visible {
   text-decoration: underline;
+}
+#play-button,
+#actions button {
+  color: white;
+  background: linear-gradient(#356cff, #1643cd);
+  box-shadow:
+    inset 0 2px #6491ff,
+    0 4px #102e97;
+  min-height: 46px;
+  padding: 2px 13px 0;
+  font-size: 18px;
+}
+#play-button,
+#again {
+  flex: 1 1 auto;
+  padding: 2px 8px 0;
+  white-space: nowrap;
+}
+#again {
+  font-size: 17px;
+  gap: 5px;
+}
+.row {
+  gap: 9px;
+}
+#play {
+  width: min(94vw, 490px);
+  max-height: 94dvh;
+  padding: 13px 13px 21px;
+  text-align: center;
+}
+#toy-title {
+  margin: 0 4px;
+  font-size: clamp(18px, 5.7vw, 25px);
+  word-break: keep-all;
+  text-wrap: balance;
+}
+#world {
+  width: min(100%, max(235px, 94dvh - 222px));
+  aspect-ratio: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  margin: 5px auto;
+}
+#clue {
+  display: grid;
+  align-items: center;
+  min-height: 3em;
+  margin: 4px 5px 10px;
+  font: 600 15px/1.5 var(--font);
+  color: #35304a;
+  word-break: keep-all;
+  text-wrap: balance;
+  white-space: pre-line;
+}
+#actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 6px;
+  justify-content: center;
+}
+#actions button:nth-child(2) {
+  background: linear-gradient(#ff6581, #df153f);
+  box-shadow:
+    inset 0 2px #ff94a3,
+    0 4px #b11433;
+}
+#actions button:nth-child(3) {
+  color: #553216;
+  background: linear-gradient(#ffeb7b, #ffd52c);
+  box-shadow:
+    inset 0 2px #fff8c7,
+    0 4px #ed931a;
+}
+@media (max-width: 370px) {
+  #actions button {
+    font-size: 16px;
+    padding: 2px 9px 0;
+  }
+  #clue {
+    font-size: 14px;
+  }
+  #again,
+  #play-button {
+    font-size: 16px;
+  }
+}
+
+body:has(#play[open]) :is(#album, #result) {
+  visibility: hidden;
+}
+#play::backdrop {
+  background: #051c65a8;
+}
+#actions button {
+  flex-shrink: 1;
+  font-size: clamp(15px, 4.25vw, 18px);
+  padding-inline: clamp(7px, 2.3vw, 13px);
 }

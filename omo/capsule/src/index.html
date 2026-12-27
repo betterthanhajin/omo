@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#1840d1" />
-    <meta name="description" content="노란 손잡이를 돌려 캡슐을 뽑아 보세요. OMO의 3D 장난감 30개가 기다려요." />
+    <meta
+      name="description"
+      content="노란 손잡이를 돌려 캡슐을 뽑아 보세요. OMO의 3D 장난감 30개가 기다려요."
+    />
     <link rel="icon" href="data:," />
     <title>OMO · 캡슐 뽑기</title>
     <link rel="stylesheet" href="skin.css" />
@@ -18,7 +21,9 @@
         <rect x="13.9" y="13.9" width="7.1" height="7.1" rx="2.1" />
       </symbol>
       <symbol id="heart" viewBox="0 0 24 24">
-        <path d="M12 21S2 15.2 2 8.9C2 2.7 9 1.5 12 6.4 15 1.5 22 2.7 22 8.9 22 15.2 12 21 12 21Z" />
+        <path
+          d="M12 21S2 15.2 2 8.9C2 2.7 9 1.5 12 6.4 15 1.5 22 2.7 22 8.9 22 15.2 12 21 12 21Z"
+        />
       </symbol>
       <symbol viewBox="0 0 24 24" id="cross"><path d="M5 5l14 14M5 19 19 5" /></symbol>
       <symbol viewBox="0 0 24 24" id="turn">
@@ -28,8 +33,8 @@
     <main>
       <nav>
         <button id="catalog">
-          <svg><use href="#book" /></svg>장난감 도감 <b>30</b></button
-        >
+          <svg><use href="#book" /></svg>장난감 도감 <b>30</b>
+        </button>
         <a href="/board" class="notes">작업 노트</a>
         <button id="saved" class="round" aria-label="찜한 장난감">
           <svg><use href="#heart" /></svg>
@@ -80,11 +85,27 @@
       <p id="desc"></p>
       <div class="row">
         <button id="like" class="round" aria-label="찜하기">
-          <svg><use href="#heart" /></svg></button
-        ><button id="again">
-          <svg><use href="#turn" /></svg><span>한 번 더 뽑기</span>
+          <svg><use href="#heart" /></svg>
+        </button>
+        <button id="play-button">갖고 놀기</button>
+        <button id="again">
+          <span>한 번 더 뽑기</span>
         </button>
       </div>
+    </dialog>
+    <dialog id="play" aria-labelledby="toy-title" aria-describedby="clue">
+      <div class="upper">
+        <button id="restart" class="round" aria-label="처음부터 다시 놀기">
+          <svg><use href="#turn" /></svg>
+        </button>
+        <h2 id="toy-title"></h2>
+        <button class="round close" aria-label="놀이 끝내기">
+          <svg><use href="#cross" /></svg>
+        </button>
+      </div>
+      <div id="world"></div>
+      <p id="clue" role="status"></p>
+      <div id="actions"></div>
     </dialog>
     <script src="app.js"></script>
   </body>
