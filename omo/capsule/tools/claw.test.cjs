@@ -40,6 +40,7 @@ test("restored plush progress never includes corrupt or duplicate entries", asyn
 });
 
 test("all five plush models are three-dimensional and fit through the prize hatch", async () => {
+  const { prizeAt, release } = await import("../src/claw/motion.js");
   const { plush } = await import("../src/claw/models.js");
   const { Box3, Vector3 } = await import("three");
   const shapes = new Set();
@@ -47,7 +48,12 @@ test("all five plush models are three-dimensional and fit through the prize hatc
     const body = plush(i);
     const size = new Box3().setFromObject(body).getSize(new Vector3());
     assert.ok(size.x > 1 && size.z > 0.84 && size.y > 1.16);
-    assert.ok(size.x * 0.55 < 1.4 && size.y * 0.55 < 1.14);
+    const atDoor = prizeAt(release + 655, i);
+    body.rotation.x = atDoor.pitch;
+    body.scale.set(1, atDoor.sy, atDoor.sz);
+    const inHatch = new Box3().setFromObject(body, true);
+    assert.ok(size.x < 1.48);
+    assert.ok(atDoor.y + inHatch.max.y < 1.56 && atDoor.y + inHatch.min.y > 0.5);
     shapes.add(size.toArray().join(","));
   }
   assert.equal(shapes.size, 5);

@@ -73,3 +73,29 @@ test("tap a back-row plush, then drag the claw to a different friend", async ({ 
   await expect(page.locator("#claw-score")).toContainText("2 / 5");
   await expect(page.getByRole("heading", { name: /콩개구리/ })).toBeVisible();
 });
+
+test("holding the red joystick moves the carriage and releasing it stops the motor", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/#claw");
+  const pad = page.locator("#claw-pad");
+  await expect(pad).toBeVisible();
+  const box = (await pad.boundingBox())!;
+  const leverX = box.x + 0.244 * box.width;
+  const leverY = box.y + 0.738 * box.height;
+  await page.clock.pauseAt(new Date(Date.now() + 5000));
+  await page.mouse.move(leverX, leverY);
+  await page.mouse.down();
+  await page.mouse.move(leverX + 48, leverY);
+  for (let i = 0; i < 9; i++) await page.clock.fastForward(72);
+  const hint = page.locator("#aim-hint");
+  await expect(hint).toContainText("콩개구리");
+  await page.mouse.move(leverX - 48, leverY);
+  for (let i = 0; i < 9; i++) await page.clock.fastForward(72);
+  await page.mouse.up();
+  await page.clock.fastForward(1000);
+  await expect(hint).toContainText("꾹잠이");
+  await pad.press("Enter");
+  await page.clock.fastForward(5500);
+  await expect(page.locator("#machine-title")).toContainText("꾹잠이");
+  await expect(page.locator("#claw-score")).toContainText("1 / 5");
+});

@@ -37,12 +37,14 @@ export function studio(renderer) {
       const l = new T.DirectionalLight(c, i);
       l.position.set(x, y, z);
       scene.add(l);
+      return l;
     };
     scene.add(new T.HemisphereLight(0xfff7f4, 0xffbfaa, 0.63));
-    dir(0xfff4e1, 1.68, -4, 6, 5);
+    const key = dir(0xfff4e1, 1.68, -4, 6, 5);
     dir(0xe5eeff, 0.68, 5, 2, 4);
     dir(0xffebfc, 1.5, 2, 3, -5);
     dir(0xe8e6ff, 0.23, -0.5, -1, 4);
+    return key;
   };
 }
 export const plastic = (color, roughness = 0.235, metalness = 0.015) =>

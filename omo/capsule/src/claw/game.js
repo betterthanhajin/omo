@@ -1,8 +1,10 @@
 import * as T from "three";
 import { friends, Round } from "./round.js";
 import { buildCabinet } from "./cabinet.js";
+import { Drive, reach, sideLimit, backLimit, parkDepth } from "./motion.js";
+import { closeUpY, closeUpScale, grabCycle } from "./cycle.js";
 
-const { lerp, smoothstep: smooth, clamp } = T.MathUtils;
+const { clamp } = T.MathUtils;
 const $ = (selector) => document.querySelector(selector);
 
 export function clawGame({ renderer, light, stars, read, store, reduced, lock }) {
@@ -13,15 +15,22 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
     hint = $("#aim-hint");
   const sparkle = stars.clone();
   scene.add(sparkle);
-  light(scene);
+  const key = light(scene);
+  key.castShadow = true;
+  key.position.set(-3.5, 9.75, 4.2);
+  key.target.position.y = 3.32;
+  scene.add(key.target);
+  Object.assign(key.shadow.camera, { left: -3.7, right: 3.7, top: 3.8, bottom: -3.8, near: 2, far: 16 });
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.normalBias = 0.017;
+  key.shadow.bias = -0.00024;
+  key.shadow.radius = 3;
+  key.shadow.intensity = 0.84;
   const c = buildCabinet(scene);
   const round = new Round(read("plush", []));
-  const reach = 5.05;
-  const parkDepth = 0.82;
-  // Leave room for the rabbit's ears in the grip and the close-up.
-  const height = (i) => (i === 1 ? 1.035 : 0.793);
-  const closeUpY = (i) => (i === 1 ? 3.25 : 3.59);
-  const closeUpScale = (i) => (i === 1 ? 2.96 : 3.32);
+  let drive = new Drive();
+  let last = 0;
   let x = 0,
     z = 0,
     holding = null,
@@ -33,7 +42,11 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
   function render() {
     if (!camera.position.z) return;
     renderer.autoClear = true;
+    // Capsule and album scenes share this renderer.
+    const shadows = renderer.shadowMap.enabled;
+    renderer.shadowMap.enabled = true;
     renderer.render(scene, camera);
+    renderer.shadowMap.enabled = shadows;
   }
   function resize() {
     $("#machine-title").textContent =
@@ -55,70 +68,82 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
     render();
   }
 
-  function crane(cx, cy, cz, squeeze, tip = 0) {
-    c.rail.position.z = cz;
-    c.trolley.position.x = cx;
-    const span = c.rail.position.y - cy;
-    c.cable.scale.y = span;
-    c.cable.position.y = -span / 2;
-    c.wrist.position.set(cx, cy, cz);
-    c.wrist.rotation.z = tip;
-    for (const a of c.fingers) a.rotation.x = lerp(-0.34, 0.105, squeeze);
-    c.stick.rotation.z = -cx * 0.19;
-    c.stick.rotation.x = cz * 0.19;
-  }
   function updateScore() {
     $("#claw-score b").textContent = String(round.caught.length);
   }
   function place() {
     c.targets.forEach(({ doll, shadow }, i) => {
       const p = friends[i];
+      shadow.material.opacity = 0.52;
       doll.visible = shadow.visible = !round.caught.includes(i);
       doll.position.set(p.x, p.y, p.z);
       doll.rotation.set(0.045, -p.x * 0.105, (i % 2 === 0 ? -1 : 1) * 0.081);
       doll.scale.setScalar(1);
     });
   }
-  function aim(nx, nz, message, animate = false) {
-    cancelAnimationFrame(glide);
-    const fromX = c.wrist.position.x,
-      fromZ = c.wrist.position.z;
-    x = clamp(nx, -1.83, 1.83);
-    z = clamp(nz, -1.48, parkDepth);
+  function updateAim(nx, nz, message) {
+    x = clamp(nx, -sideLimit, sideLimit);
+    z = clamp(nz, backLimit, parkDepth);
     const { kind, index } = round.grip(x, z);
     c.marker.visible = kind === "catch";
     c.marker.position.set(x, 2.57 - z * 0.44, z + 0.67);
-    if (animate && !reduced.matches) {
-      const start = performance.now();
-      const move = (now) => {
-        if (
-          pad.hidden ||
-          renderer.domElement.parentElement !== pad.parentElement ||
-          renderer.domElement.style.visibility === "hidden"
-        ) {
-          crane(x, reach, z, 0);
-          return;
-        }
-        const t = smooth(now - start, 0, 260);
-        crane(
-          lerp(fromX, x, t),
-          reach,
-          lerp(fromZ, z, t),
-          0,
-          Math.sin(t * Math.PI) * (x - fromX) * 0.053,
-        );
-        render();
-        if (t < 1) glide = requestAnimationFrame(move);
-      };
-      glide = requestAnimationFrame(move);
-    } else crane(x, reach, z, 0);
     const line =
       kind === "catch"
         ? friends[index].name + " 위예요. 집게를 내려 봐요."
         : "집게를 끌어 인형 한가운데를 맞춰 봐요.";
-    hint.textContent = message || line;
-    pad.setAttribute("aria-label", line + " 방향키로 이동하고 엔터로 뽑아요.");
+    if (hint.textContent !== (message || line)) {
+      hint.textContent = message || line;
+      pad.setAttribute("aria-label", line + " 방향키로 이동하고 엔터로 뽑아요.");
+    }
+  }
+  function park() {
+    drive = new Drive(x, z);
+    c.g.rotation.y = -0.066 - (reduced.matches ? 0 : x * 0.05);
+    c.pose(x, reach, z, 0);
+    c.stick.rotation.set(0, 0, 0);
+  }
+  function advance(now) {
+    glide = 0;
+    const dt = Math.max(0, (now - last) / 1000);
+    last = now;
+    if (
+      pad.hidden ||
+      renderer.domElement.parentElement !== pad.parentElement ||
+      renderer.domElement.style.visibility === "hidden"
+    ) {
+      swipe = null;
+      park();
+      return;
+    }
+    const lever = swipe?.lever;
+    if (lever) {
+      const speed = 2.36 * Math.min(dt, 0.08);
+      updateAim(x + lever.x * speed, z + lever.z * speed);
+    }
+    if (reduced.matches) park();
+    else drive.step(x, z, dt);
+    if (!lever && drive.settled(x, z)) {
+      park();
+    } else {
+      if (!reduced.matches) c.g.rotation.y = -0.066 - drive.x * 0.05;
+      c.pose(drive.x, reach, drive.z, 0, drive.dx, drive.dz);
+      c.stick.rotation.z = -0.53 * (lever?.x ?? clamp(drive.vx / 6, -1, 1));
+      c.stick.rotation.x = 0.53 * (lever?.z ?? clamp(drive.vz / 6, -1, 1));
+      glide = requestAnimationFrame(advance);
+    }
     render();
+  }
+  function startDrive() {
+    if (glide) return;
+    last = performance.now();
+    glide = requestAnimationFrame(advance);
+  }
+  function aim(nx, nz, message) {
+    updateAim(nx, nz, message);
+    if (reduced.matches || message) {
+      park();
+      render();
+    } else startDrive();
   }
   function reset(message) {
     if (round.complete) {
@@ -130,7 +155,7 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
     c.g.visible = true;
     c.button.position.y = 1.5;
     c.g.position.y = 0;
-    c.g.scale.setScalar(1);
+    c.flap.rotation.x = 0;
     grab.textContent = "집게 내리기";
     place();
     updateScore();
@@ -159,6 +184,8 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
   function play() {
     if (playing) return;
     cancelAnimationFrame(glide);
+    glide = 0;
+    c.stick.rotation.set(0, 0, 0);
     swipe = null;
     if (holding !== null) {
       c.g.add(c.targets[holding].doll);
@@ -166,12 +193,9 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
       resize();
       return;
     }
-    const { kind, index } = round.grip(x, z);
-    const hit = kind === "catch",
-      p = friends[index],
-      target = c.targets[index];
-    const initialTilt = target?.doll.rotation.z ?? 0;
-    const duration = hit ? 3560 : 1710;
+    const result = round.grip(x, z);
+    const { kind, index } = result;
+    const cycle = grabCycle(c, scene, camera, drive, x, z, result);
     const start = performance.now();
     playing = true;
     lock(true);
@@ -180,72 +204,16 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
     hint.textContent = "조금만 더, 조금만 더…";
 
     function motion(now) {
-      const t = reduced.matches ? 1 : clamp((now - start) / duration, 0, 1);
-      const u = t * duration;
-      const lower = smooth(u, 45, 665);
-      const lift = smooth(u, 886, 1590);
-      const hold = smooth(u, 648, 888) - smooth(u, hit ? 2100 : 1200, hit ? 2300 : 1460);
-      const travel = hit ? smooth(u, 1560, 2120) : 0;
-      const release = smooth(u, 2210, 2670);
-      const shake = Math.sin(lift * Math.PI) * 0.072;
-      const cx = lerp(x, 0, travel),
-        cz = lerp(z, 1.24, travel);
-      const cy = lerp(reach, (p?.y ?? 2.46) + height(index), lower - lift);
-      c.button.position.y = 1.5 - 0.12 * Math.sin(Math.PI * smooth(u, 0, 295));
-      crane(cx, cy, cz, hold, shake);
-      if (target) {
-        const { doll, shadow } = target;
-        const pull = smooth(u, 730, 982);
-        const lost = kind === "slip" ? smooth(u, 1145, 1513) : 0;
-        const sway = Math.sin(travel * Math.PI * 2);
-        const follow = pull * (1 - lost);
-        doll.position.x = lerp(p.x, cx, follow) + 0.119 * sway;
-        doll.position.z = lerp(p.z, cz, follow);
-        doll.position.y = lerp(p.y, cy - height(index), follow);
-        doll.rotation.z =
-          lerp(initialTilt, 0.055, follow) + shake * 2 + sway * 0.22 + (x - p.x) * follow * 0.77;
-        doll.scale.set(1 - 0.072 * hold, 1 + 0.033 * hold, 1);
-        shadow.visible = lift < 0.06 || lost > 0.95;
-        if (hit && release > 0) {
-          const out = smooth(u, 2620, 2980);
-          const size = 1 - 0.45 * smooth(u, 2220, 2550);
-          doll.scale.setScalar(size);
-          doll.position.y =
-            lerp(reach - height(index), 0.93, release * release) + 0.09 * Math.sin(out * Math.PI);
-          doll.position.z += out * 1.13;
-          doll.rotation.x = -0.249 * Math.sin(release * Math.PI);
-        }
-        if (kind === "slip") doll.position.y += 0.12 * Math.sin(Math.PI * smooth(u, 1513, 1690));
-      }
-      // Carry the same doll out of the hatch and into the viewer's hands.
-      if (hit && u > 3020) {
-        const toy = target.doll;
-        const close = smooth(u, 3020, duration);
-        const retreat = smooth(u, 3050, 3400);
-        if (toy.parent !== scene) scene.add(toy);
-        toy.position.set(
-          lerp(-0.156, 0, close),
-          lerp(0.93, closeUpY(index), close),
-          2.37 * (1 - close) + 1.8 * Math.sin(Math.PI * close),
-        );
-        toy.rotation.set(
-          0.055 * close,
-          lerp(-0.066, -0.12, close) + 0.4 * Math.sin(2 * Math.PI * close),
-          0.036,
-        );
-        toy.scale.setScalar(lerp(0.55, closeUpScale(index), close));
-        c.g.position.y = retreat * 6;
-        c.g.scale.setScalar(1 - 0.99 * retreat);
-        c.g.visible = retreat < 1;
-      }
-      if (t < 1) {
+      const elapsed = reduced.matches ? cycle.duration : Math.max(0, now - start);
+      cycle.sample(elapsed);
+      if (elapsed < cycle.duration) {
         render();
         requestAnimationFrame(motion);
         return;
       }
       playing = false;
       lock(false);
-      if (hit) showPrize(index, true);
+      if (kind === "catch") showPrize(index, true);
       else {
         place();
         grab.textContent = "집게 내리기";
@@ -287,13 +255,20 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
         pick = p;
       }
     }
-    if (pick) aim(pick.x, pick.z, null, true);
+    if (pick) aim(pick.x, pick.z);
     else aim((px - pad.clientWidth / 2) / unit, z);
   }
   pad.onpointerdown = (e) => {
     if (playing || !e.isPrimary) return;
     pad.setPointerCapture(e.pointerId);
     swipe = { id: e.pointerId, px: e.clientX, py: e.clientY, x, z, angle, moved: false };
+    if (holding !== null) return;
+    const rect = pad.getBoundingClientRect();
+    const [sx, sy] = screen(-1.675, 2.035, 2.317);
+    const unit = screen(1, 2, 2.317)[0] - screen(0, 2, 2.317)[0];
+    if (Math.hypot(e.clientX - rect.left - sx, e.clientY - rect.top - sy) < 0.55 * unit) {
+      swipe.lever = { x: 0, z: 0, unit };
+    }
   };
   pad.onpointermove = (e) => {
     if (!swipe || swipe.id !== e.pointerId || playing) return;
@@ -301,7 +276,12 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
       dy = e.clientY - swipe.py;
     if (Math.hypot(dx, dy) < 4 && !swipe.moved) return;
     swipe.moved = true;
-    if (holding !== null) {
+    if (swipe.lever) {
+      const radius = Math.max(swipe.lever.unit * 0.71, Math.hypot(dx, dy));
+      swipe.lever.x = dx / radius;
+      swipe.lever.z = dy / radius;
+      startDrive();
+    } else if (holding !== null) {
       angle = swipe.angle + dx * 0.022;
       c.targets[holding].doll.rotation.y = angle;
       render();
@@ -314,7 +294,7 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
   };
   pad.onpointerup = (e) => {
     if (!swipe || e.pointerId !== swipe.id) return;
-    const select = !swipe.moved && holding === null;
+    const select = !swipe.lever && !swipe.moved && holding === null;
     swipe = null;
     const rect = pad.getBoundingClientRect();
     if (select) tap(e.clientX - rect.left, e.clientY - rect.top);
@@ -341,6 +321,6 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
   };
   grab.onclick = play;
   if (round.complete) showPrize(round.caught.at(-1), false);
-  else reset("인형을 톡 누르거나 집게를 끌어 봐요.");
+  else reset("왼쪽 레버를 밀거나 인형을 톡 눌러 봐요.");
   return { resize };
 }
