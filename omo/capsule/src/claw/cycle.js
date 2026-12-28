@@ -1,4 +1,5 @@
 import { MathUtils } from "three";
+import { grabCues } from "./feedback.js";
 import { friends } from "./round.js";
 import {
   clearance,
@@ -28,7 +29,7 @@ function disturb(balls, p, amount) {
   }
 }
 
-export function grabCycle(c, scene, camera, drive, x, z, { kind, index }) {
+export function grabCycle(c, scene, camera, drive, x, z, { kind, index }, feedback) {
   const hit = kind === "catch";
   const p = friends[index],
     target = c.targets[index];
@@ -38,11 +39,16 @@ export function grabCycle(c, scene, camera, drive, x, z, { kind, index }) {
   const slip = slipTime(distance);
   const approach = Math.hypot(drive.x - x, drive.z - z) > 0.05 ? 340 : 0;
   const duration = approach + (hit ? reveal + 640 : 2210);
+  const cues = grabCues(kind, index, slip, approach, feedback.impact);
   let previous = 0;
+  let lastX = drive.x,
+    lastZ = drive.z,
+    lastY = reach;
 
   function sample(elapsed) {
     // An immediate second tap can start the grab before the motor arrives.
-    drive.step(x, z, (elapsed - previous) / 1000);
+    const dt = (elapsed - previous) / 1000;
+    drive.step(x, z, dt);
     previous = elapsed;
     const ms = elapsed - approach;
     const down = smooth(ms, 50, 780);
@@ -56,6 +62,13 @@ export function grabCycle(c, scene, camera, drive, x, z, { kind, index }) {
       trackZ = lerp(drive.z, chute, travel);
     const lower = down - lift;
     const cy = lerp(reach, (p?.y ?? 2.46) + height, lower) - 0.049 * sin(PI * smooth(ms, 759, 946));
+    // Follow the actual rail and cable speeds, excluding the pendulum sway.
+    const distanceMoved = Math.hypot(trackX - lastX, trackZ - lastZ, cy - lastY);
+    feedback.motor(dt > 0 && elapsed < duration ? distanceMoved / dt : 0, lower > 0);
+    cues(elapsed);
+    lastX = trackX;
+    lastZ = trackZ;
+    lastY = cy;
     // The load lags on acceleration and swings through at the end of the rail.
     const swing = -0.064 * sin(2 * PI * travel) + 0.044 * sin(PI * smooth(ms, 2590, 3030));
     const dx = drive.dx - x * swing,

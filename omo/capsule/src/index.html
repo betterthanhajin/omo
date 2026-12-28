@@ -69,7 +69,23 @@
             <svg><use href="#turn" /></svg><span>한 번 돌리기</span>
           </button>
           <p id="counter" aria-live="polite"></p>
-          <button id="grab" hidden>집게 내리기</button>
+          <div id="claw-actions" hidden>
+            <button id="claw-sound" class="round" aria-label="효과음" aria-pressed="true">
+              <svg aria-hidden="true">
+                <path d="M3 9h4l5-4v14l-5-4H3z" />
+                <path class="waves" d="M16 9a5 5 0 0 1 0 6M19 5a10 10 0 0 1 0 14" />
+                <path class="off" d="m16 10 5 5m0-5-5 5" />
+              </svg>
+            </button>
+            <button id="grab">집게 내리기</button>
+            <button id="claw-vibration" class="round" aria-label="진동" aria-pressed="true">
+              <svg aria-hidden="true">
+                <rect x="7.5" y="4" width="9" height="16" rx="2" />
+                <path class="waves" d="M4 9v6m-3-4v2m19-4v6m3-4v2" />
+                <path class="off" d="m3 3 18 18" />
+              </svg>
+            </button>
+          </div>
           <p id="claw-score" aria-live="polite" hidden>뽑은 인형 &nbsp;<b>0</b> / 5</p>
         </div>
       </section>

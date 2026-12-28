@@ -49,8 +49,11 @@ export const liftStart = 1100,
   release = 2770,
   reveal = 3830;
 const gravity = 38;
+const fallSeconds = (distance) => Math.sqrt((2 * distance) / gravity);
+export const landing = (index) => release + 1000 * fallSeconds(reach - clearance(index) - 1);
+export const doorClosed = release + 1180;
 function fall(distance, ms) {
-  const flight = Math.sqrt((2 * distance) / gravity);
+  const flight = fallSeconds(distance);
   const time = Math.max(0, ms / 1000);
   if (time < flight) return distance - (gravity * time * time) / 2;
   const t = time - flight;
@@ -78,6 +81,6 @@ export function prizeAt(ms, index) {
   const upright = smooth(z, 2.96, 3.83);
   const pitch = -1.49 * smooth(time, 115, 425) * (1 - upright);
   const press = (1 - smooth(y, 1.04, 1.95)) * (1 - smooth(z, 2.47, 3.39));
-  const door = 1.79 * smooth(z, 1.29, 2.11) * (1 - smooth(time, 897, 1180));
+  const door = 1.79 * smooth(z, 1.29, 2.11) * (1 - smooth(ms, release + 897, doorClosed));
   return { y: y + 0.6 * upright, z, door, pitch, sy: 1 - press * 0.095, sz: 1 - press * 0.205 };
 }

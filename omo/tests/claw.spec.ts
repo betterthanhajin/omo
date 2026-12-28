@@ -74,7 +74,9 @@ test("tap a back-row plush, then drag the claw to a different friend", async ({ 
   await expect(page.getByRole("heading", { name: /콩개구리/ })).toBeVisible();
 });
 
-test("holding the red joystick moves the carriage and releasing it stops the motor", async ({ page }) => {
+test("holding the red joystick moves the carriage and releasing it stops the motor", async ({
+  page,
+}) => {
   await page.clock.install();
   await page.goto("/#claw");
   const pad = page.locator("#claw-pad");
@@ -98,4 +100,90 @@ test("holding the red joystick moves the carriage and releasing it stops the mot
   await page.clock.fastForward(5500);
   await expect(page.locator("#machine-title")).toContainText("꾹잠이");
   await expect(page.locator("#claw-score")).toContainText("1 / 5");
+});
+
+test("sound and vibration can be changed independently mid-grab and survive reloads", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...params) {
+      const key = this.loop ? "motors" : "impacts";
+      document.body.dataset[key] = String(Number(document.body.dataset[key] ?? 0) + 1);
+      return start.apply(this, params);
+    };
+    Object.defineProperty(navigator, "vibrate", {
+      value: (ms: number) => {
+        document.body.dataset.pulses = (document.body.dataset.pulses ?? "") + ms + ",";
+        return true;
+      },
+    });
+  });
+  await page.clock.install();
+  await page.goto("/#claw");
+  const sound = page.getByRole("button", { name: "효과음" });
+  const vibration = page.getByRole("button", { name: "진동" });
+  const body = page.locator("body");
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  await expect(vibration).toHaveAttribute("aria-pressed", "true");
+  await expect(body).not.toHaveAttribute("data-impacts", /./);
+  await expect(body).not.toHaveAttribute("data-motors", /./);
+  await page.clock.pauseAt(new Date(Date.now() + 5000));
+  await page.locator("#grab").press("Enter");
+  await expect(body).toHaveAttribute("data-impacts", "1");
+  await page.clock.fastForward(285);
+  await expect(body).toHaveAttribute("data-motors", "1");
+  await sound.press("Enter");
+  await page.clock.fastForward(800);
+  await expect(body).toHaveAttribute("data-pulses", "9,17,");
+  await vibration.press("Enter");
+  for (const delta of [600, 1120, 390, 1400]) await page.clock.fastForward(delta);
+  await expect(body).toHaveAttribute("data-pulses", "9,17,");
+  await expect(body).toHaveAttribute("data-impacts", "1");
+  await expect(body).toHaveAttribute("data-motors", "1");
+  await expect(page.locator("#claw-score")).toContainText("1 / 5");
+  await page.reload();
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  await expect(vibration).toHaveAttribute("aria-pressed", "false");
+  await sound.press("Enter");
+  await expect(body).toHaveAttribute("data-impacts", "1");
+  await expect(vibration).toHaveAttribute("aria-pressed", "false");
+  await page.locator("#to-capsule").press("Enter");
+  await expect(sound).toBeHidden();
+  await expect(vibration).toBeHidden();
+});
+
+test("unavailable audio and haptics do not block a reduced-motion catch", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    for (const key of ["AudioContext", "webkitAudioContext"]) {
+      Object.defineProperty(window, key, { value: undefined });
+    }
+    Object.defineProperty(navigator, "vibrate", { value: undefined });
+  });
+  await page.goto("/#claw");
+  await expect(page.locator("#claw-sound")).toBeHidden();
+  await expect(page.locator("#claw-vibration")).toBeHidden();
+  await page.locator("#grab").tap();
+  await expect(page.locator("#claw-score")).toContainText("1 / 5");
+});
+
+test("blocked device output cannot interrupt the crane or a win", async ({ page }) => {
+  await page.addInitScript(() => {
+    AudioContext.prototype.createBufferSource = () => {
+      throw new DOMException("Audio output unavailable", "NotAllowedError");
+    };
+    Object.defineProperty(navigator, "vibrate", {
+      value: () => {
+        throw new DOMException("Vibration unavailable", "NotAllowedError");
+      },
+    });
+  });
+  await page.clock.install();
+  await page.goto("/#claw");
+  await page.clock.pauseAt(new Date(Date.now() + 5000));
+  await page.locator("#grab").press("Enter");
+  await page.clock.fastForward(5000);
+  await expect(page.locator("#claw-score")).toContainText("1 / 5", { timeout: 1500 });
+  await expect(page.locator("#claw-sound")).toHaveAttribute("aria-pressed", "false");
 });

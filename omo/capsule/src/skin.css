@@ -241,6 +241,15 @@ canvas:active {
   flex-direction: column;
   gap: 21px;
 }
+#claw-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 3vw, 16px);
+}
+#claw-actions [aria-pressed="true"] .off,
+#claw-actions [aria-pressed="false"] .waves {
+  display: none;
+}
 #spin,
 #grab,
 #again {

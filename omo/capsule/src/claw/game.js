@@ -1,5 +1,6 @@
 import * as T from "three";
 import { friends, Round } from "./round.js";
+import { clawFeedback } from "./feedback.js";
 import { buildCabinet } from "./cabinet.js";
 import { Drive, reach, sideLimit, backLimit, parkDepth } from "./motion.js";
 import { closeUpY, closeUpScale, grabCycle } from "./cycle.js";
@@ -28,6 +29,7 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
   key.shadow.radius = 3;
   key.shadow.intensity = 0.84;
   const c = buildCabinet(scene);
+  const feedback = clawFeedback(read, store, reduced);
   const round = new Round(read("plush", []));
   let drive = new Drive();
   let last = 0;
@@ -97,6 +99,7 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
     }
   }
   function park() {
+    feedback.motor(0);
     drive = new Drive(x, z);
     c.g.rotation.y = -0.066 - (reduced.matches ? 0 : x * 0.05);
     c.pose(x, reach, z, 0);
@@ -112,6 +115,7 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
       renderer.domElement.style.visibility === "hidden"
     ) {
       swipe = null;
+      feedback.stop();
       park();
       return;
     }
@@ -121,7 +125,10 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
       updateAim(x + lever.x * speed, z + lever.z * speed);
     }
     if (reduced.matches) park();
-    else drive.step(x, z, dt);
+    else {
+      drive.step(x, z, dt);
+      feedback.motor(Math.hypot(drive.vx, drive.vz));
+    }
     if (!lever && drive.settled(x, z)) {
       park();
     } else {
@@ -195,7 +202,12 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
     }
     const result = round.grip(x, z);
     const { kind, index } = result;
-    const cycle = grabCycle(c, scene, camera, drive, x, z, result);
+    feedback.unlock();
+    feedback.impact(
+      reduced.matches ? { catch: "grip", slip: "slip", miss: "empty" }[kind] : "press",
+      true,
+    );
+    const cycle = grabCycle(c, scene, camera, drive, x, z, result, feedback);
     const start = performance.now();
     playing = true;
     lock(true);
@@ -263,6 +275,7 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
     pad.setPointerCapture(e.pointerId);
     swipe = { id: e.pointerId, px: e.clientX, py: e.clientY, x, z, angle, moved: false };
     if (holding !== null) return;
+    feedback.unlock();
     const rect = pad.getBoundingClientRect();
     const [sx, sy] = screen(-1.675, 2.035, 2.317);
     const unit = screen(1, 2, 2.317)[0] - screen(0, 2, 2.317)[0];
@@ -294,6 +307,7 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
   };
   pad.onpointerup = (e) => {
     if (!swipe || e.pointerId !== swipe.id) return;
+    if (holding === null) feedback.unlock();
     const select = !swipe.lever && !swipe.moved && holding === null;
     swipe = null;
     const rect = pad.getBoundingClientRect();
@@ -308,6 +322,7 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
       return;
     e.preventDefault();
     if (e.key === "Enter" || e.key === " ") return play();
+    if (holding === null) feedback.unlock();
     if (holding !== null) {
       angle += e.key === "ArrowLeft" ? -0.3 : 0.3;
       c.targets[holding].doll.rotation.y = angle;
@@ -322,5 +337,5 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
   grab.onclick = play;
   if (round.complete) showPrize(round.caught.at(-1), false);
   else reset("왼쪽 레버를 밀거나 인형을 톡 눌러 봐요.");
-  return { resize };
+  return { resize, stop: feedback.stop };
 }

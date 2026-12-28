@@ -96,10 +96,11 @@ let claw,
 function chooseMachine(active) {
   if (rolling || ui.busy() || drag || document.body.dataset.state === "grabbing") return;
   cancelAnimationFrame(frame);
+  if (!active) claw?.stop();
   playingClaw = active;
   $("#stage").classList.toggle("playing-claw", active);
   for (const id of ["capsule-copy", "spin", "counter"]) $("#" + id).hidden = active;
-  for (const id of ["aim-hint", "claw-pad", "grab", "claw-score"]) $("#" + id).hidden = !active;
+  for (const id of ["aim-hint", "claw-pad", "claw-actions", "claw-score"]) $("#" + id).hidden = !active;
   $("#to-claw").setAttribute("aria-pressed", String(active));
   $("#to-capsule").setAttribute("aria-pressed", String(!active));
   viewport.setAttribute("aria-label", active ? "OMO 인형뽑기 기계" : "OMO 캡슐 뽑기 기계");
