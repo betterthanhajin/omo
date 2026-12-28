@@ -48,7 +48,7 @@ export const liftStart = 1100,
   liftDuration = 790,
   release = 2770,
   reveal = 3830;
-const gravity = 38;
+export const gravity = 38;
 const fallSeconds = (distance) => Math.sqrt((2 * distance) / gravity);
 export const landing = (index) => release + 1000 * fallSeconds(reach - clearance(index) - 1);
 export const doorClosed = release + 1180;
@@ -61,14 +61,22 @@ function fall(distance, ms) {
   return Math.max(0, gravity * t * (rebound - t / 2));
 }
 
-export function slipTime(distance) {
-  return lerp(490, 260, smooth(distance, 0.36, 0.66));
+// On refill the front row lands first. The last two fall into its gaps.
+export const refillDuration = 650;
+export function refillAt(p, index, ms) {
+  const delay = [0, 55, 95, 228, 296][index];
+  const drop = index < 3 ? 0.76 : 0.52;
+  const t = ms - delay;
+  const sinceImpact = t - fallSeconds(drop) * 1000;
+  if (sinceImpact >= 175) return p;
+  const dy = fall(drop, t);
+  const squeeze = 0.122 * (smooth(sinceImpact, -22, 22) - smooth(sinceImpact, 22, 146));
+  const wobble = 0.18 * Math.cos(0.021 * Math.max(0, sinceImpact)) * (1 - smooth(sinceImpact, 0, 175));
+  return { ...p, y: p.y + dy, squeeze, tilt: p.tilt + (index % 2 ? wobble : -wobble) };
 }
 
-export function slipAt(ms, distance, travel) {
-  const time = slipTime(distance);
-  const rise = travel * smooth(Math.min(ms, time), 0, liftDuration);
-  return fall(rise, ms - time);
+export function slipTime(distance) {
+  return lerp(490, 260, smooth(distance, 0.36, 0.66));
 }
 
 export function prizeAt(ms, index) {

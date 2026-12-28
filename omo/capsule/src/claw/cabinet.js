@@ -216,14 +216,14 @@ function caseTop(g) {
 function pit(g) {
   const balls = [];
   box(g, sky, 0, 1.677, -0.539, 5.1, 0.27, 2.492, 0.12);
-  box(g, blue, 0, 2.112, -1.518, 5.046, 0.615, 2.004, 0.14);
-  box(g, sky, 0, 2.305, -0.524, 5.036, 0.062, 0.064, 0.026, 2);
+  box(g, blue, 0, 1.91, -1.874, 5.046, 0.444, 1.32, 0.13);
+  box(g, sky, 0, 1.863, -0.91, 5.036, 0.205, 0.92, 0.055, 2).rotation.x = 0.37;
   for (const s of [-1, 1]) {
     box(g, sky, s * 1.692, 1.718, 1.318, 1.736, 0.238, 1.221, 0.109);
     box(g, cherry, s * 1.765, 1.732, 1.971, 1.84, 0.201, 0.22, 0.094);
   }
   const colors = [0xffcb21, 0xff6f7a, 0x4de4c9, 0xfff8d9, 0x9378ef].map((c) => plastic(c));
-  const rows = [1.46, 0.925, 0.492, -0.526, -1.942];
+  const rows = [1.46, 0.925, 0.552, -0.56, -2.073];
   for (const [j, depth] of rows.entries()) {
     for (let n = 0; n < 11; n++) {
       const k = n * 83 + j * 29;
@@ -231,7 +231,7 @@ function pit(g) {
       if ((j < 2 && Math.abs(x) < 1) || (j === 3 && Math.abs(Math.abs(x) - 0.83) < 0.43)) continue;
       const r = 0.231 + 0.022 * Math.cos(k * 2);
       const z = depth + 0.082 * Math.sin(k * 0.7);
-      const y = (j >= 3 ? 2.308 : 1.733) + r + 0.056 * Math.sin(k);
+      const y = (j === 4 ? 2.035 : 1.733) + r + 0.056 * Math.sin(k);
       const ball = ell(g, colors[(n * 2 + j * 3) % 5], x, y, z, r);
       ball.castShadow = true;
       balls.push({ ball, origin: ball.position.clone() });

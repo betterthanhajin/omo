@@ -1,18 +1,7 @@
 import { MathUtils } from "three";
 import { grabCues } from "./feedback.js";
-import { friends } from "./round.js";
-import {
-  clearance,
-  reach,
-  chute,
-  liftStart,
-  liftDuration,
-  slipAt,
-  slipTime,
-  release,
-  prizeAt,
-  reveal,
-} from "./motion.js";
+import { floorY } from "./pile.js";
+import { clearance, reach, chute, liftStart, liftDuration, release, prizeAt, reveal } from "./motion.js";
 
 const { lerp, smoothstep: smooth, clamp } = MathUtils;
 const { sin, PI } = Math;
@@ -21,24 +10,43 @@ export const closeUpScale = (i) => (i === 1 ? 2.96 : 3.32);
 
 // The balls nearest the plush move out of its way and settle again.
 function disturb(balls, p, amount) {
+  if (!p || amount < 0.001) return;
   for (const { ball, origin } of balls) {
     const dx = origin.x - p.x,
       dz = origin.z - p.z;
     const push = (1 - smooth(Math.hypot(dx, dz), 0.5, 1.25)) * amount;
-    ball.position.set(origin.x + dx * push, origin.y + 0.41 * Math.abs(push), origin.z + dz * push);
+    ball.position.x += dx * push;
+    ball.position.y += 0.5 * push;
+    ball.position.z += dz * push;
   }
 }
 
-export function grabCycle(c, scene, camera, drive, x, z, { kind, index }, feedback) {
+// The pile owns every toy below the claw, including the one just dropped.
+// Keep the contact shadow on the bed rather than moving it with a bouncing toy.
+export function showPile(c, poses) {
+  for (const { ball, origin } of c.balls) ball.position.copy(origin);
+  c.targets.forEach(({ doll, shadow }, i) => {
+    const p = poses[i];
+    doll.visible = shadow.visible = !!p;
+    if (!p) return;
+    const ground = floorY(p.z);
+    const height = p.y - ground;
+    if (height < 0.25) disturb(c.balls, p, p.squeeze * 1.65);
+    shadow.position.set(p.x, ground - 0.643, p.z);
+    shadow.material.opacity = 0.52 * (1 - smooth(height, 0, 0.77));
+    doll.position.set(p.x, p.y - p.squeeze * 0.42, p.z);
+    doll.rotation.set(0.045 + p.pitch, -p.x * 0.105, p.tilt);
+    doll.scale.set(1 + p.squeeze * 0.44, 1 - p.squeeze, 1 + p.squeeze * 0.35);
+  });
+}
+
+export function grabCycle(c, scene, camera, drive, x, z, turn, feedback) {
+  const { kind, index, from: p, slip } = turn;
   const hit = kind === "catch";
-  const p = friends[index],
-    target = c.targets[index];
-  const tilt = target?.doll.rotation.z ?? 0;
+  const target = c.targets[index];
   const height = clearance(index);
-  const distance = p ? Math.hypot(x - p.x, z - p.z) : 0;
-  const slip = slipTime(distance);
   const approach = Math.hypot(drive.x - x, drive.z - z) > 0.05 ? 340 : 0;
-  const duration = approach + (hit ? reveal + 640 : 2210);
+  const duration = approach + (hit ? reveal + 640 : 2520);
   const cues = grabCues(kind, index, slip, approach, feedback.impact);
   let previous = 0;
   let lastX = drive.x,
@@ -51,6 +59,8 @@ export function grabCycle(c, scene, camera, drive, x, z, { kind, index }, feedba
     drive.step(x, z, dt);
     previous = elapsed;
     const ms = elapsed - approach;
+    turn.advance(ms);
+    showPile(c, turn.poses);
     const down = smooth(ms, 50, 780);
     const lifted = ms - liftStart;
     const pull = smooth(ms, 806, liftStart + 140);
@@ -89,27 +99,25 @@ export function grabCycle(c, scene, camera, drive, x, z, { kind, index }, feedba
     camera.updateProjectionMatrix();
     if (!target) return;
 
-    const { doll, shadow } = target;
-    const follow = pull * (1 - lost);
-    const rise = hit
-      ? Math.max(0, cy - height - p.y) * pull
-      : slipAt(lifted, distance, reach - height - p.y);
-    const pinch = (0.051 + 0.03 * lower) * grip * (1 - lost);
+    const { doll } = target;
     const rock = hit ? 0 : sin(PI * lost);
-    doll.position.set(
-      lerp(p.x, trackX + dx * 1.66, follow * nudge),
-      p.y + rise - 0.046 * sin(PI * smooth(ms, 755, 1110)),
-      lerp(p.z, trackZ + dz * 1.66, follow * nudge),
-    );
-    doll.rotation.set(
-      0.045 - follow * (0.095 + dz * 0.65) + (z - p.z) * rock * 0.44,
-      -p.x * 0.105 + 0.092 * sin(PI * travel),
-      lerp(tilt, 0.034, follow) + dx * 1.3 + (x - p.x) * (follow * 0.38 + rock * 0.41),
-    );
-    doll.scale.set(1 - pinch, 1 + pinch * 0.46, 1 - pinch * 0.54);
-    shadow.material.opacity = 0.52 * (1 - smooth(rise, 0, 0.6));
     disturb(c.balls, p, 0.143 * sin(PI * smooth(ms, 780, 1340)) + 0.125 * rock);
-    if (!hit || ms < release) return;
+    if (!hit) {
+      const pinch = 0.075 * grip * (1 - lost);
+      doll.scale.x *= 1 - pinch;
+      doll.scale.y *= 1 + pinch * 0.45;
+      return;
+    }
+    // showPile has applied the winch height and pinch rotation. Only the
+    // trolley movement and pendulum sway are relative to that position.
+    doll.position.x += (trackX - x + dx * 1.66) * pull;
+    doll.position.z += (trackZ - z + dz * 1.66) * pull;
+    doll.rotation.x -= pull * (0.095 + dz * 0.65);
+    doll.rotation.y = -p.x * 0.105 + 0.092 * sin(PI * travel);
+    doll.rotation.z += dx * 1.3;
+    const pinch = (0.051 + 0.03 * lower) * grip;
+    doll.scale.set(1 - pinch, 1 + pinch * 0.46, 1 - pinch * 0.54);
+    if (ms < release) return;
 
     const prize = prizeAt(ms, index);
     const free = smooth(ms, release, release + 358);

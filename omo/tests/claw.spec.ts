@@ -187,3 +187,44 @@ test("blocked device output cannot interrupt the crane or a win", async ({ page 
   await expect(page.locator("#claw-score")).toContainText("1 / 5", { timeout: 1500 });
   await expect(page.locator("#claw-sound")).toHaveAttribute("aria-pressed", "false");
 });
+
+test("a fallen chick can be targeted in its new spot after a reload", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#claw");
+  const pad = page.locator("#claw-pad");
+  const aimBehindStack = async () => {
+    await pad.press("Home");
+    for (let n = 0; n < 4; n++) await pad.press("ArrowRight");
+    for (let n = 0; n < 4; n++) await pad.press("ArrowUp");
+  };
+  await aimBehindStack();
+  await expect(page.locator("#aim-hint")).not.toContainText("삐약이");
+  await pad.press("Home");
+  await pad.press("Enter");
+  await expect(page.locator("#claw-score")).toContainText("1 / 5");
+  await page.reload();
+  await aimBehindStack();
+  await expect(page.locator("#aim-hint")).toContainText("삐약이");
+  await pad.press("Enter");
+  await expect(page.getByRole("heading", { name: /삐약이/ })).toBeVisible();
+  await expect(page.locator("#claw-score")).toContainText("2 / 5");
+});
+
+test("refilling a completed case blocks extra grabs only until the stack lands", async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => localStorage.setItem("omo3d-1-plush", "[0,1,2,3,4]"));
+  await page.goto("/#claw");
+  const grab = page.locator("#grab");
+  await expect(grab).toHaveText("새로 채우기");
+  await page.clock.pauseAt(new Date(Date.now() + 5000));
+  await grab.press("Enter");
+  await page.clock.fastForward(280);
+  await expect(grab).toBeDisabled();
+  await page.locator("#claw-pad").press("Enter");
+  await page.clock.fastForward(450);
+  await expect(grab).toBeEnabled();
+  await expect(page.locator("#claw-score")).toContainText("0 / 5");
+  await grab.press("Enter");
+  await page.clock.fastForward(5000);
+  await expect(page.getByRole("heading", { name: /꾹잠이/ })).toBeVisible();
+});

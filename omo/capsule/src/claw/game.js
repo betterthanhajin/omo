@@ -2,8 +2,8 @@ import * as T from "three";
 import { friends, Round } from "./round.js";
 import { clawFeedback } from "./feedback.js";
 import { buildCabinet } from "./cabinet.js";
-import { Drive, reach, sideLimit, backLimit, parkDepth } from "./motion.js";
-import { closeUpY, closeUpScale, grabCycle } from "./cycle.js";
+import { Drive, reach, sideLimit, backLimit, parkDepth, refillAt, refillDuration } from "./motion.js";
+import { closeUpY, closeUpScale, grabCycle, showPile } from "./cycle.js";
 
 const { clamp } = T.MathUtils;
 const $ = (selector) => document.querySelector(selector);
@@ -30,7 +30,7 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
   key.shadow.intensity = 0.84;
   const c = buildCabinet(scene);
   const feedback = clawFeedback(read, store, reduced);
-  const round = new Round(read("plush", []));
+  const round = new Round(read("plush", []), read("plushPile", null));
   let drive = new Drive();
   let last = 0;
   let x = 0,
@@ -73,22 +73,13 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
   function updateScore() {
     $("#claw-score b").textContent = String(round.caught.length);
   }
-  function place() {
-    c.targets.forEach(({ doll, shadow }, i) => {
-      const p = friends[i];
-      shadow.material.opacity = 0.52;
-      doll.visible = shadow.visible = !round.caught.includes(i);
-      doll.position.set(p.x, p.y, p.z);
-      doll.rotation.set(0.045, -p.x * 0.105, (i % 2 === 0 ? -1 : 1) * 0.081);
-      doll.scale.setScalar(1);
-    });
-  }
   function updateAim(nx, nz, message) {
     x = clamp(nx, -sideLimit, sideLimit);
     z = clamp(nz, backLimit, parkDepth);
     const { kind, index } = round.grip(x, z);
     c.marker.visible = kind === "catch";
-    c.marker.position.set(x, 2.57 - z * 0.44, z + 0.67);
+    const p = round.poses[index];
+    if (p) c.marker.position.set(p.x, p.y + 0.12, p.z + 0.69);
     const line =
       kind === "catch"
         ? friends[index].name + " 위예요. 집게를 내려 봐요."
@@ -153,9 +144,11 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
     } else startDrive();
   }
   function reset(message) {
+    const refill = round.complete && !reduced.matches;
     if (round.complete) {
       round.reset();
       store("plush", []);
+      store("plushPile", round.snapshot());
     }
     holding = null;
     angle = 0;
@@ -164,15 +157,25 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
     c.g.position.y = 0;
     c.flap.rotation.x = 0;
     grab.textContent = "집게 내리기";
-    place();
+    if (refill) {
+      const drop = (ms) =>
+        showPile(
+          c,
+          round.poses.map((p, i) => refillAt(p, i, ms)),
+        );
+      drop(0);
+      animate(refillDuration, drop, () => updateAim(x, z, message));
+    } else showPile(c, round.poses);
     updateScore();
     aim(0, round.caught.length ? parkDepth : 0, message);
+    if (refill) c.marker.visible = false;
   }
 
   function showPrize(i, save) {
     if (save) {
       round.collect(i);
       store("plush", round.caught);
+      store("plushPile", round.snapshot());
     }
     holding = i;
     const toy = c.targets[i].doll;
@@ -200,34 +203,22 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
       resize();
       return;
     }
-    const result = round.grip(x, z);
-    const { kind, index } = result;
+    const turn = round.begin(x, z);
+    const { kind, index } = turn;
     feedback.unlock();
     feedback.impact(
       reduced.matches ? { catch: "grip", slip: "slip", miss: "empty" }[kind] : "press",
       true,
     );
-    const cycle = grabCycle(c, scene, camera, drive, x, z, result, feedback);
-    const start = performance.now();
-    playing = true;
-    lock(true);
+    const cycle = grabCycle(c, scene, camera, drive, x, z, turn, feedback);
     c.marker.visible = false;
     grab.textContent = "집는 중…";
     hint.textContent = "조금만 더, 조금만 더…";
-
-    function motion(now) {
-      const elapsed = reduced.matches ? cycle.duration : Math.max(0, now - start);
-      cycle.sample(elapsed);
-      if (elapsed < cycle.duration) {
-        render();
-        requestAnimationFrame(motion);
-        return;
-      }
-      playing = false;
-      lock(false);
+    animate(cycle.duration, cycle.sample, () => {
       if (kind === "catch") showPrize(index, true);
       else {
-        place();
+        store("plushPile", round.snapshot());
+        showPile(c, round.poses);
         grab.textContent = "집게 내리기";
         aim(
           x,
@@ -237,6 +228,24 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
             : "빈손이에요. 인형을 톡 눌러 보세요.",
         );
       }
+    });
+  }
+
+  function animate(duration, sample, finish) {
+    const start = performance.now();
+    playing = true;
+    lock(true);
+    function motion(now) {
+      const elapsed = reduced.matches ? duration : Math.max(0, now - start);
+      sample(elapsed);
+      if (elapsed < duration) {
+        render();
+        requestAnimationFrame(motion);
+        return;
+      }
+      playing = false;
+      lock(false);
+      finish();
       resize();
     }
     requestAnimationFrame(motion);
@@ -259,8 +268,8 @@ export function clawGame({ renderer, light, stars, read, store, reduced, lock })
     }
     let nearest = 0.89 * unit,
       pick;
-    for (const [i, p] of friends.entries()) {
-      if (round.caught.includes(i)) continue;
+    for (const p of round.poses) {
+      if (!p) continue;
       const d = at(p.x, p.y + 0.141, p.z);
       if (d < nearest) {
         nearest = d;

@@ -36,8 +36,16 @@ test("a prize keeps its size in free fall, rebounds on the tray and pushes the f
 });
 
 test("a glancing grip lifts less and drops earlier, with a damped landing", async () => {
-  const { slipAt } = await motion();
-  const sample = (distance) => Array.from({ length: 121 }, (_, i) => slipAt(i * 10, distance, 1.55));
+  const { Round } = await import("../src/claw/round.js");
+  const { liftStart } = await motion();
+  const sample = (distance) => {
+    const round = new Round();
+    const turn = round.begin(distance, 0);
+    return Array.from({ length: 121 }, (_, i) => {
+      turn.advance(liftStart + 10 + i * 10);
+      return round.poses[0].y - turn.from.y;
+    });
+  };
   const near = sample(0.37),
     far = sample(0.65);
   assert.ok(Math.max(...near) > Math.max(...far));
