@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#1840d1" />
     <meta
       name="description"
-      content="노란 손잡이를 돌려 캡슐을 뽑아 보세요. OMO의 3D 장난감 30개가 기다려요."
+      content="캡슐에서 나온 3D 장난감 30개로 놀고, 옆 기계에서 고양이와 친구들도 뽑아 봐요."
     />
     <link rel="icon" href="data:," />
-    <title>OMO · 캡슐 뽑기</title>
+    <title>OMO · 캡슐 뽑기와 인형뽑기</title>
     <link rel="stylesheet" href="skin.css" />
   </head>
   <body data-state="loading">
@@ -21,9 +21,7 @@
         <rect x="13.9" y="13.9" width="7.1" height="7.1" rx="2.1" />
       </symbol>
       <symbol id="heart" viewBox="0 0 24 24">
-        <path
-          d="M12 21S2 15.2 2 8.9C2 2.7 9 1.5 12 6.4 15 1.5 22 2.7 22 8.9 22 15.2 12 21 12 21Z"
-        />
+        <path d="M12 21S2 15.2 2 8.9C2 2.7 9 1.5 12 6.4 15 1.5 22 2.7 22 8.9 22 15.2 12 21 12 21Z" />
       </symbol>
       <symbol viewBox="0 0 24 24" id="cross"><path d="M5 5l14 14M5 19 19 5" /></symbol>
       <symbol viewBox="0 0 24 24" id="turn">
@@ -42,12 +40,27 @@
       </nav>
       <section id="stage">
         <header>
-          <div class="overline">OMO TOY CLUB</div>
-          <h1>뭐가 나올까?</h1>
-          <p>노란 손잡이를 돌려 장난감을 뽑아 봐요.</p>
+          <div id="machines" role="group" aria-label="기계 고르기">
+            <button id="to-capsule" aria-pressed="true">
+              <svg aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M4 8q7 8 16 8M9 7l-1 1" /></svg
+              >캡슐 뽑기
+            </button>
+            <button id="to-claw" aria-pressed="false">
+              <svg aria-hidden="true">
+                <path d="M12 2v4m-3 0h6v4H9zM9 9l-5 5 2 6 3-2M15 9l5 5-2 6-3-2" />
+                <circle cx="12" cy="16" r="3" /></svg
+              >인형뽑기
+            </button>
+          </div>
+          <h1 id="machine-title">뭐가 나올까?</h1>
+          <p id="capsule-copy">노란 손잡이를 돌려 장난감을 뽑아 봐요.</p>
+          <p id="aim-hint" role="status" hidden></p>
         </header>
         <div id="viewport" aria-label="OMO 캡슐 뽑기 기계">
           <div id="shadow"></div>
+          <div id="claw-pad" tabindex="0" role="button" hidden></div>
           <noscript>뽑기를 하려면 자바스크립트를 켜 주세요.</noscript>
           <div id="loading" role="status">장난감을 채우고 있어요</div>
         </div>
@@ -56,6 +69,8 @@
             <svg><use href="#turn" /></svg><span>한 번 돌리기</span>
           </button>
           <p id="counter" aria-live="polite"></p>
+          <button id="grab" hidden>집게 내리기</button>
+          <p id="claw-score" aria-live="polite" hidden>뽑은 인형 &nbsp;<b>0</b> / 5</p>
         </div>
       </section>
     </main>
